@@ -1,7 +1,11 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+
+const base = "/HomeFitness/";
+
 export default defineConfig({
+  base,
   plugins: [
     react(),
     VitePWA({
@@ -13,8 +17,9 @@ export default defineConfig({
         theme_color: "#163f36",
         background_color: "#f6f7f2",
         display: "standalone",
-        start_url: "/",
-        icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
+        start_url: base,
+        scope: base,
+        icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml" }],
       },
       workbox: { globPatterns: ["**/*.{html,js,css,svg,woff2}"] },
     }),

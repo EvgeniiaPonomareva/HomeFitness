@@ -41,7 +41,7 @@ export default function App() {
   return (
     <main className={s.page}>
       <header>
-        <img src="/icon.svg" width="38" alt="" />
+        <img src={import.meta.env.BASE_URL + "icon.svg"} width="38" alt="" />
         HomeFitness
         <time dateTime={plan.date}>
           <CalendarDays size={17} />
