@@ -1,3 +1,4 @@
+import ExerciseGuide from "./ExerciseGuide";
 import { useEffect, useState } from "react";
 import {
   Sun,
@@ -86,8 +87,7 @@ export default function App() {
                 <ol>
                   {exercises.map((ex) => (
                     <li key={ex.name}>
-                      {ex.name}
-                      <small>{ex.seconds} сек</small>
+                      <ExerciseGuide {...ex} />
                     </li>
                   ))}
                 </ol>

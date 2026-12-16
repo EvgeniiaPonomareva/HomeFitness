@@ -34,3 +34,10 @@ it("обновляет каждый блок даже при повторени�
     ).toBe(true),
   );
 });
+
+it("у каждого упражнения есть своя схема и инструкция", async () => {
+  const { guides } = await import("../components/ExerciseGuide");
+  expect(Object.keys(guides).sort()).toEqual(
+    catalog.map((ex) => ex.name).sort(),
+  );
+});

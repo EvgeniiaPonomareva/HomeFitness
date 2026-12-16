@@ -120,23 +120,15 @@
 .grid ol {
   padding: 0;
   margin: 12px 0 0;
-  counter-reset: item;
 }
 .grid li {
   border-top: 1px solid var(--line);
-  padding: 11px 0;
-  counter-increment: item;
+  padding: 0;
   font-size: 15px;
   font-weight: 600;
 }
 .grid li:last-child {
   padding-bottom: 2px;
-}
-.grid li:before {
-  content: counter(item, decimal-leading-zero);
-  font-size: 12px;
-  color: var(--muted);
-  width: 28px;
 }
 .grid small {
   margin-left: auto;
