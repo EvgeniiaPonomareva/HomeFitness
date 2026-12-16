@@ -35,7 +35,7 @@ type Session = {
 function restore(key: string): Session | null {
   try {
     const saved: Session = JSON.parse(sessionStorage.getItem(key) ?? "null");
-    if (!validPlan(saved.plan, saved.plan.date)) return null;
+    if (!validPlan(saved.plan, saved.plan.date, true)) return null;
     const { timer } = saved;
     const phase = sequence(
       saved.plan.blocks.flatMap((b) => b.exercises),
@@ -252,7 +252,9 @@ export default function Player({
               <SkipForward />
             </button>
           </nav>
-          <p>{guide.tip}</p>
+          <p>
+            {guide.tip} {ex.hint}
+          </p>
           <strong>
             {!work
               ? "Затем " + clock(ex.seconds) + " работы"

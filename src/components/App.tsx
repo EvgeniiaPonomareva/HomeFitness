@@ -1,3 +1,4 @@
+import { personalize } from "../domain/personal";
 import Profile from "./Profile";
 import { useProfile } from "../data/profile";
 import { UserRound } from "lucide-react";
@@ -115,7 +116,13 @@ function Today({
   date: string;
 }) {
   const [expanded, setExpanded] = useState(true);
-  const { plan, failed, status, busy, regenerate } = usePlan(account, date);
+  const {
+    plan: seed,
+    failed,
+    status,
+    busy,
+    regenerate,
+  } = usePlan(account, date);
   const profile = useProfile(account);
   const [open, setOpen] = useState(location.hash === "#profile");
   useEffect(() => {
@@ -136,7 +143,10 @@ function Today({
       />
     );
   }
-  if (!plan || !profile.ready) return <p>Загрузка тренировки…</p>;
+  if (!seed || !profile.ready || profile.busy)
+    return <p>Загрузка тренировки…</p>;
+  const custom = profile.settings ? personalize(seed, profile.settings) : null;
+  const plan: DailyWorkout = custom?.plan ?? seed;
   const all = plan.blocks.flatMap((b) => b.exercises);
   return (
     <main className={s.page}>
@@ -173,14 +183,17 @@ function Today({
             month: "long",
           })}
         </time>
-        <h1>Тренировка дня</h1>
+        <h1>{custom?.restDay ? "День отдыха" : "Тренировка дня"}</h1>
+        {custom?.restDay && (
+          <p>Следующее занятие — {custom.next}. Можно начать сегодня.</p>
+        )}
         <div>
           <Clock3 size={19} />
           {clock(
             remaining(sequence(all, profile.settings?.rest), start(0)),
           )}{" "}
           <Layers size={19} />
-          {all.length} упражнений
+          {all.length} интервалов
         </div>
         <button
           onClick={() =>
@@ -202,9 +215,27 @@ function Today({
         </button>
       </div>
       <p className={s.note}>
-        Время блоков указано без отдыха. В общее время входят подготовка и
-        перерывы.
+        {custom
+          ? "Время каждого блока включает подготовку или переход и отдых между упражнениями."
+          : "Время блоков указано без отдыха. В общее время входят подготовка и перерывы."}
       </p>
+      {custom && (
+        <aside className={s.note}>
+          {custom.missed.length > 0 && (
+            <p>
+              В этом плане нет силовых упражнений для выбранных групп (
+              {custom.missed.join(", ")}).
+            </p>
+          )}
+          <p>Силовой блок · {custom.names.join(", ")}</p>
+          {custom.names.length === 1 && (
+            <p>
+              С учётом ограничений доступно только одно движение. Сократи блок,
+              если устанешь.
+            </p>
+          )}
+        </aside>
+      )}
       <div className={s.grid} aria-live="polite">
         {plan.blocks.map(({ stage, exercises }, i) => {
           const Icon = icons[i];
@@ -215,13 +246,18 @@ function Today({
                   <Icon size={22} />
                 </span>
                 {stage}
-                <small>{duration(exercises)} мин</small>
+                <small>
+                  {custom
+                    ? clock(custom.budgets[i])
+                    : duration(exercises) + " мин"}
+                </small>
               </h3>
               {expanded && (
                 <ol>
-                  {exercises.map((ex) => (
-                    <li key={ex.name}>
+                  {exercises.map((ex, j) => (
+                    <li key={j}>
                       <ExerciseGuide {...ex} />
+                      {ex.hint && <p className={s.note}>{ex.hint}</p>}
                     </li>
                   ))}
                 </ol>
