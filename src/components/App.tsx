@@ -1,3 +1,5 @@
+import Player from "./Player";
+import { sequence, clock, remaining, start } from "../domain/timer";
 import Account from "./Account";
 import { cloud } from "../data/cloud";
 import { readPlan, writePlan } from "../data/plans";
@@ -8,6 +10,7 @@ import {
   Wind,
   Dumbbell,
   Zap,
+  Play,
   Shuffle,
   Clock3,
   Layers,
@@ -37,12 +40,24 @@ export default function App() {
     };
   }, []);
   return owner ? (
-    <Today key={owner + date} owner={owner} date={date} />
+    <Player key={owner} owner={owner}>
+      {(launch) => (
+        <Today key={date} owner={owner} date={date} launch={launch} />
+      )}
+    </Player>
   ) : (
     <p>Загрузка…</p>
   );
 }
-function Today({ owner, date }: { owner: string; date: string }) {
+function Today({
+  owner,
+  date,
+  launch,
+}: {
+  launch: (plan: DailyWorkout) => void;
+  owner: string;
+  date: string;
+}) {
   const [plan, setPlan] = useState<DailyWorkout>();
   const [expanded, setExpanded] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -80,10 +95,17 @@ function Today({ owner, date }: { owner: string; date: string }) {
         <h1>Тренировка дня</h1>
         <div>
           <Clock3 size={19} />
-          {duration(all)} мин <Layers size={19} />
+          {clock(remaining(sequence(all), start(0)))} <Layers size={19} />
           {all.length} упражнений
         </div>
-        <button onClick={() => setPlan(generate(date, plan))}>
+        <button onClick={() => launch(plan)}>
+          <Play size={19} />
+          Начать тренировку
+        </button>
+        <button
+          className={s.shuffle}
+          onClick={() => setPlan(generate(date, plan))}
+        >
           <Shuffle size={19} />
           Новая тренировка
         </button>
@@ -94,6 +116,10 @@ function Today({ owner, date }: { owner: string; date: string }) {
           {expanded ? "Свернуть" : "Развернуть"} всё <ChevronDown size={16} />
         </button>
       </div>
+      <p className={s.note}>
+        Время блоков указано без отдыха. В общее время входят подготовка и
+        перерывы.
+      </p>
       <div className={s.grid} aria-live="polite">
         {plan.blocks.map(({ stage, exercises }, i) => {
           const Icon = icons[i];

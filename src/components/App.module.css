@@ -154,3 +154,14 @@
       linear-gradient(90deg, #163f36 32%, transparent 67%), url(/hills.svg);
   }
 }
+.hero button.shuffle {
+  margin-top: 8px;
+  background: transparent;
+  color: white;
+  font-size: 14px;
+  padding: 10px 16px;
+}
+.note {
+  font-size: 14px;
+  color: var(--muted);
+}
