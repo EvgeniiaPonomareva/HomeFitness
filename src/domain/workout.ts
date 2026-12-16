@@ -1,3 +1,4 @@
+import { additions } from "./moves";
 export const stages = [
   "Разминка",
   "Зарядка",
@@ -19,7 +20,8 @@ export interface DailyWorkout {
 function group(stage: Stage, seconds: number, names: string[]): Exercise[] {
   return names.map((name) => ({ name, stage, seconds }));
 }
-export const catalog = [
+// The cloud protocol stores a daily draw of legacy IDs 0–19.
+const draw = [
   ...group("Разминка", 45, [
     "Круги плечами",
     "Ходьба на месте",
@@ -50,6 +52,14 @@ export const catalog = [
   ]),
 ];
 
+export const catalog: Exercise[] = [
+  ...draw,
+  ...additions.map(({ name, stage }) => ({
+    name,
+    stage: stages[stage],
+    seconds: stage === 0 || stage === 3 ? 45 : 60,
+  })),
+];
 export function generate(
   date: string,
   previous?: DailyWorkout,
@@ -58,7 +68,7 @@ export function generate(
   return {
     date,
     blocks: stages.map((stage, index) => {
-      const pool = catalog.filter((ex) => ex.stage === stage);
+      const pool = draw.filter((ex) => ex.stage === stage);
       const exercises = Array.from(
         { length: 4 },
         () => pool.splice(Math.floor(random() * pool.length), 1)[0],
@@ -106,7 +116,7 @@ export function validPlan(
             ? block.exercises.length > 0 && block.exercises.length <= 100
             : block.exercises.length === 4) &&
           block.exercises.every((ex) =>
-            catalog.some(
+            (session ? catalog : draw).some(
               (item) =>
                 item.name === ex.name &&
                 item.stage === block.stage &&

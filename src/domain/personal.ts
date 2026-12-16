@@ -1,7 +1,9 @@
+import { additions, byName, equipment } from "./moves";
 import { choices, type Profile } from "./profile";
 import { catalog, stages, type DailyWorkout } from "./workout";
 
 const muscles: Record<string, string[]> = {
+  ...Object.fromEntries(additions.map((move) => [move.name, move.muscles])),
   Приседания: ["Квадрицепсы", "Ягодицы"],
   "Выпады назад": ["Ягодицы", "Квадрицепсы"],
   "Ягодичный мост": ["Ягодицы", "Задняя поверхность бедра"],
@@ -9,6 +11,8 @@ const muscles: Record<string, string[]> = {
   "Подъёмы на носки": ["Икры"],
 };
 const floor = ["Ягодичный мост", "Дыхание животом", "Поза ребёнка"];
+const onFloor = (name: string) =>
+  floor.includes(name) || byName.get(name)?.gear.includes("mat");
 const split = [
   ["Ягодицы", "Квадрицепсы"],
   ["Спина", "Плечи", "Руки"],
@@ -17,10 +21,11 @@ const split = [
   [],
 ];
 
-function allowed(name: string, p: Profile) {
+export function allowed(name: string, p: Profile) {
+  const move = byName.get(name);
   const has = (x: string) => p.limits.includes(x);
   if (
-    floor.includes(name) &&
+    onFloor(name) &&
     (!p.gear.includes("Коврик") ||
       has("Только стоя") ||
       has("Без упражнений лёжа"))
@@ -36,16 +41,53 @@ function allowed(name: string, p: Profile) {
     ["Приседания", "Выпады назад", "Поза ребёнка"].includes(name)
   )
     return false;
-  // All dynamic movements in this catalog are walking variations.
+  if (move) {
+    if (move.gear.some((key) => !p.gear.includes(equipment[key]))) return false;
+    if (move.flags.includes("jump") && has("Без прыжков")) return false;
+    if (move.flags.includes("wrist") && has("Без опоры на запястья"))
+      return false;
+    if (move.flags.includes("squat") && has("Без глубоких приседаний"))
+      return false;
+    if (move.flags.includes("medium") && choices.level.indexOf(p.level) < 2)
+      return false;
+    if (
+      move.gear.includes("db") &&
+      !(Math.min(...p.dumbbells) <= (p.level === "Начальный" ? 1 : 2.5))
+    )
+      return false;
+    if (move.gear.includes("ankle") && !(Math.min(...p.ankles) <= 1))
+      return false;
+    if (
+      move.gear.includes("band") &&
+      !p.bands.includes("Лёгкое") &&
+      !(p.bands.includes("Среднее") && choices.level.indexOf(p.level) >= 2)
+    )
+      return false;
+  }
   return true;
 }
 
 function option(name: string, p: Profile) {
+  const gear = byName.get(name)?.gear;
+  const weight = (weights: number[]) =>
+    String(Math.min(...weights)).replace(".", ",") + " кг";
+  if (gear?.includes("db"))
+    return (
+      (name === "Удержание гантели сбоку" ? "Гантель " : "Гантели по ") +
+      weight(p.dumbbells)
+    );
+  if (gear?.includes("ankle")) return "Утяжелители по " + weight(p.ankles);
+  if (gear?.includes("band"))
+    return p.bands.includes("Лёгкое") ? "Лёгкая резинка" : "Средняя резинка";
   if (p.level === "Начальный") return;
-  if (name === "Ягодичный мост" && p.bands.includes("Лёгкое"))
+  if (
+    name === "Ягодичный мост" &&
+    p.gear.includes("Резинки") &&
+    p.bands.includes("Лёгкое")
+  )
     return "Можно надеть лёгкую резинку выше колен.";
   const kg = Math.min(...p.dumbbells);
-  if (name === "Приседания" && kg <= 2.5)
+  if (name === "Приседания" && p.gear.includes("Гантели") && kg <= 2.5)
     return (
       "Можно держать гантель " + String(kg).replace(".", ",") + " кг у груди."
     );
@@ -73,10 +115,21 @@ export function personalize(seed: DailyWorkout, p: Profile) {
   const budgets = [10, 20, 20, 10].map((n) => n * p.minutes);
   const level = choices.level.indexOf(p.level);
   const blocks = stages.map((stage, i) => {
-    const order = seed.blocks[i].exercises.map((e) => e.name);
+    // Shuffle deterministically from the synced draw, including moves without a legacy ID.
+    let state = 2166136261;
+    for (const ch of seed.date +
+      seed.blocks[i].exercises.map((e) => e.name).join("|")) {
+      state = Math.imul(state ^ ch.charCodeAt(0), 16777619);
+    }
+    const pool = catalog.filter(
+      (ex) => ex.stage === stage && allowed(ex.name, p),
+    );
+    for (let j = pool.length - 1; j > 0; j--) {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      const k = Math.floor((state / 4294967296) * (j + 1));
+      [pool[j], pool[k]] = [pool[k], pool[j]];
+    }
     const score = (name: string) => {
-      const focus =
-        muscles[name]?.filter((m) => targets.includes(m)).length ?? 0;
       const priority =
         (p.goals.some((goal) =>
           ["Повысить выносливость", "Больше двигаться", "Снизить вес"].includes(
@@ -88,18 +141,12 @@ export function personalize(seed: DailyWorkout, p: Profile) {
           ["Вращения тазом", "Повороты корпуса"].includes(name)) ||
         (p.goals.includes("Развить гибкость") && name.startsWith("Растяжка")) ||
         (p.goals.includes("Укрепить мышцы") &&
-          ["Приседания", "Отжимания от стены", "Ягодичный мост"].includes(
-            name,
-          ));
-      return (
-        10 * focus +
-        5 * Number(priority) -
-        (order.includes(name) ? order.indexOf(name) : 4)
-      );
+          byName
+            .get(name)
+            ?.gear.some((key) => ["db", "band", "bell"].includes(key)));
+      return priority ? 1 : 0;
     };
-    const pool = catalog
-      .filter((ex) => ex.stage === stage && allowed(ex.name, p))
-      .sort((a, b) => score(b.name) - score(a.name));
+    pool.sort((a, b) => score(b.name) - score(a.name));
     const available = budgets[i] - (i ? Math.max(30, p.rest) : 5);
     const target = i === 1 || i === 2 ? 35 + level * 8 : 45;
     const count = Math.max(
@@ -107,8 +154,36 @@ export function personalize(seed: DailyWorkout, p: Profile) {
       Math.round((available + p.rest) / (target + p.rest)),
     );
     const work = available - (count - 1) * p.rest;
-    const width =
-      i === 2 ? Math.min(pool.length, count, count === 4 ? 2 : 3) : pool.length;
+    const width = i === 2 ? Math.min(pool.length, count, 3) : pool.length;
+    if (i === 2) {
+      const fullBody = [
+        ["Ягодицы", "Квадрицепсы", "Задняя поверхность бедра"],
+        ["Грудь", "Спина", "Плечи", "Руки"],
+        ["Кор"],
+      ];
+      const groups = targets.length ? targets.map((t) => [t]) : fullBody;
+      const selected: typeof pool = [];
+      const pick = (group: string[]) => {
+        const candidates = pool.filter(
+          (e) =>
+            !selected.includes(e) &&
+            muscles[e.name].some((m) => group.includes(m)),
+        );
+        const choice =
+          candidates.find((e) => group.includes(muscles[e.name][0])) ??
+          candidates[0];
+        if (choice) selected.push(choice);
+      };
+      for (const group of groups) pick(group);
+      // Keep a single focus prominent, with complementary movements when needed.
+      if (targets.length === 1) pick(targets);
+      for (const group of fullBody)
+        if (!selected.some((e) => group.includes(muscles[e.name][0])))
+          pick(group);
+      for (const e of pool) if (!selected.includes(e)) selected.push(e);
+      pool.splice(0, pool.length, ...selected.slice(0, width));
+      pool.sort((a, b) => Number(onFloor(a.name)) - Number(onFloor(b.name)));
+    }
     const exercises = Array.from({ length: count }, (_, j) => {
       const ex = pool[j % width];
       return {
@@ -117,10 +192,9 @@ export function personalize(seed: DailyWorkout, p: Profile) {
         hint: option(ex.name, p),
       };
     });
-    if (i === 2 || i === 3)
+    if (i === 3 || i === 0)
       exercises.sort(
-        (a, b) =>
-          Number(floor.includes(a.name)) - Number(floor.includes(b.name)),
+        (a, b) => Number(onFloor(a.name)) - Number(onFloor(b.name)),
       );
     return { stage, exercises };
   });
@@ -133,6 +207,7 @@ export function personalize(seed: DailyWorkout, p: Profile) {
     next,
     restDay: next !== choices.days[day],
     missed,
+    targets,
     names,
     primary: [...new Set(names.map((name) => muscles[name][0]))],
     budgets,

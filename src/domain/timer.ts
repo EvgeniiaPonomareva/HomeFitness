@@ -1,3 +1,4 @@
+import { byName } from "./moves";
 import type { Exercise } from "./workout";
 export type Phase = {
   kind: "ready" | "work" | "rest";
@@ -22,7 +23,9 @@ export function sequence(list: Exercise[], rest = 15): Phase[] {
       kind: "work",
       index,
       seconds: ex.seconds,
-      side: ["Растяжка плеч", "Растяжка икр"].includes(ex.name),
+      side:
+        byName.get(ex.name)?.flags.includes("side") ||
+        ["Растяжка плеч", "Растяжка икр"].includes(ex.name),
     });
   });
   return phases;

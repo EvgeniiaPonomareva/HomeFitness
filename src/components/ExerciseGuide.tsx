@@ -1,8 +1,12 @@
+import { additions } from "../domain/moves";
 import { useId, useRef } from "react";
 import { X, ZoomIn } from "lucide-react";
 import s from "./ExerciseGuide.module.css";
 
 export const guides: Record<string, { photo: string; tip: string }> = {
+  ...Object.fromEntries(
+    additions.map(({ name, photo, tip }) => [name, { photo, tip }]),
+  ),
   "Круги плечами": {
     photo: "00.webp",
     tip: "Опустите руки. Поднимите плечи, отведите назад и опустите. Сделайте несколько кругов и смените направление.",
