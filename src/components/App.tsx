@@ -216,26 +216,9 @@ function Today({
       </div>
       <p className={s.note}>
         {custom
-          ? "Время каждого блока включает подготовку или переход и отдых между упражнениями."
-          : "Время блоков указано без отдыха. В общее время входят подготовка и перерывы."}
+          ? "Паузы уже включены во время блоков."
+          : "Время блоков указано без пауз."}
       </p>
-      {custom && (
-        <aside className={s.note}>
-          {custom.missed.length > 0 && (
-            <p>
-              В этом плане нет силовых упражнений для выбранных групп (
-              {custom.missed.join(", ")}).
-            </p>
-          )}
-          <p>Силовой блок · {custom.names.join(", ")}</p>
-          {custom.names.length === 1 && (
-            <p>
-              С учётом ограничений доступно только одно движение. Сократи блок,
-              если устанешь.
-            </p>
-          )}
-        </aside>
-      )}
       <div className={s.grid} aria-live="polite">
         {plan.blocks.map(({ stage, exercises }, i) => {
           const Icon = icons[i];
@@ -252,12 +235,32 @@ function Today({
                     : duration(exercises) + " мин"}
                 </small>
               </h3>
+              {i === 2 &&
+                custom &&
+                (custom.missed.length > 0 || custom.names.length === 1) && (
+                  <aside className={s.focus}>
+                    <strong>
+                      Сегодня тренируем{" "}
+                      {custom.primary.join(", ").toLowerCase()}
+                    </strong>
+                    {custom.missed.map((group) => (
+                      <p key={group}>
+                        Для группы «{group}» пока нет подходящих упражнений.
+                      </p>
+                    ))}
+                    {custom.names.length === 1 && (
+                      <p>
+                        В этом блоке повторяется одно упражнение. При усталости
+                        заверши блок раньше.
+                      </p>
+                    )}
+                  </aside>
+                )}
               {expanded && (
                 <ol>
                   {exercises.map((ex, j) => (
                     <li key={j}>
                       <ExerciseGuide {...ex} />
-                      {ex.hint && <p className={s.note}>{ex.hint}</p>}
                     </li>
                   ))}
                 </ol>

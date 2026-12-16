@@ -134,6 +134,7 @@ export function personalize(seed: DailyWorkout, p: Profile) {
     restDay: next !== choices.days[day],
     missed,
     names,
+    primary: [...new Set(names.map((name) => muscles[name][0]))],
     budgets,
   };
 }
