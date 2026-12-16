@@ -21,7 +21,7 @@ export default defineConfig({
         scope: base,
         icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml" }],
       },
-      workbox: { globPatterns: ["**/*.{html,js,css,svg,woff2}"] },
+      workbox: { globPatterns: ["**/*.{html,js,css,svg,webp,woff2}"] },
     }),
   ],
 });

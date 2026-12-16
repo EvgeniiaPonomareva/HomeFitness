@@ -4,13 +4,13 @@ button.row {
   padding: 9px 0;
   overflow-wrap: anywhere;
 }
-.row svg:first-child,
-.popup article > svg {
+.row img:first-child,
+.popup article > img {
   background: #edf6f1;
   border-radius: 14px;
   display: block;
 }
-.row svg:first-child {
+.row img:first-child {
   width: clamp(54px, 16vw, 72px);
   flex: none;
 }
@@ -31,9 +31,10 @@ button.row {
 .popup article {
   padding: var(--lg);
 }
-.popup article > svg {
+.popup article > img {
   width: 100%;
   max-height: 42dvh;
+  object-fit: contain;
 }
 .popup h2 {
   margin: 0 36px 16px 0;
