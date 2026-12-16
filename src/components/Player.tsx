@@ -1,3 +1,4 @@
+import { useCalendar } from "../data/calendar";
 import Feedback from "./Feedback";
 import { useFeedback } from "../data/feedback";
 import type { Account } from "../data/cloud";
@@ -68,8 +69,10 @@ export default function Player({
     launch: (plan: DailyWorkout, rest?: number, sound?: boolean) => void,
     ratings: Ratings,
     message: string,
+    calendar: ReturnType<typeof useCalendar>,
   ) => React.ReactNode;
 }) {
+  const calendar = useCalendar(account);
   const feedback = useFeedback(account);
   const key = "HomeFitness:active:" + owner;
   const [session, setSession] = useState(() => restore(key));
@@ -119,6 +122,16 @@ export default function Player({
       /* Playback works with browser storage disabled. */
     }
   }, [session, phase, key]);
+  const saveResult = calendar.save;
+  useEffect(() => {
+    if (plan && timer && !phase && timer.done.length > 0) {
+      void saveResult(plan.date, {
+        done: timer.done.length,
+        total: list.length,
+        seconds: Math.min(86400, Math.floor(timer.elapsed / 1000)),
+      });
+    }
+  }, [plan, timer, phase, list.length, saveResult]);
   if (!feedback.ratings && !session) return <p>Загрузка тренировки…</p>;
   if (!session || !timer)
     return children(
@@ -129,6 +142,7 @@ export default function Player({
       },
       feedback.ratings!,
       feedback.message,
+      calendar,
     );
   const act = (action: Action) => {
     if (action === "resume" && !muted) enable();

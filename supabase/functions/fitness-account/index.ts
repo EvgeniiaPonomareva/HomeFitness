@@ -146,7 +146,9 @@ Deno.serve(async (req) => {
       await sql`select owner_id from homefitness_private.sessions where token_hash=${hash} and expires_at>now()`;
     if (!account) return reply({}, 401);
     const owner = account.owner_id;
-    if (body.action === "feedback") {
+    if (body.action === "feedback" || body.action === "calendar") {
+      const calendar = body.action === "calendar";
+      const { done, total, seconds } = body;
       const { day, rating } = body;
       if (
         day !== undefined &&
@@ -155,12 +157,29 @@ Deno.serve(async (req) => {
           !Number.isFinite(Date.parse(day)) ||
           new Date(day).toISOString().slice(0, 10) !== day ||
           Date.parse(day) > Date.now() + 86400000 ||
-          ![-1, 0, 1].includes(rating))
+          (calendar
+            ? ![done, total, seconds].every(Number.isInteger) ||
+              done < 1 ||
+              done > total ||
+              total > 400 ||
+              seconds < 0 ||
+              seconds > 86400
+            : ![-1, 0, 1].includes(rating)))
       )
         return reply({}, 400);
       return await sql.begin(async (tx) => {
         await tx`set local role authenticated`;
         await tx`select set_config('homefitness.owner',${owner},true)`;
+        if (calendar) {
+          if (day !== undefined)
+            await tx`insert into homefitness_private.calendar as c(owner_id,day,done,total,seconds)
+            values(${owner},${day},${done},${total},${seconds})
+            on conflict(owner_id,day) do update set done=excluded.done,total=excluded.total,seconds=excluded.seconds
+            where (excluded.done*c.total,excluded.done,excluded.seconds)>(c.done*excluded.total,c.done,c.seconds)`;
+          const [row] =
+            await tx`select coalesce(jsonb_object_agg(to_char(day,'YYYY-MM-DD'),jsonb_build_object('done',done,'total',total,'seconds',seconds)),'{}'::jsonb) as results from homefitness_private.calendar where owner_id=${owner}`;
+          return reply(row);
+        }
         if (day !== undefined)
           await tx`insert into homefitness_private.workout_feedback(owner_id,day,rating)
           values(${owner},${day},${rating}) on conflict do nothing`;
