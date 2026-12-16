@@ -1,0 +1,23 @@
+name: Ошибка
+description: Сообщить о проблеме в HomeFitness
+title: "[Ошибка] "
+body:
+  - type: markdown
+    attributes:
+      value: Задачи публичны. Скройте личные данные на скриншотах. Не отправляйте ключи и пароли.
+  - type: input
+    id: device
+    attributes:
+      label: Устройство и браузер
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как повторить ошибку
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Что произошло и что ожидалось
+    validations:
+      required: true

@@ -1,0 +1,57 @@
+button.row {
+  width: 100%;
+  text-align: left;
+  padding: 9px 0;
+  overflow-wrap: anywhere;
+}
+.row img:first-child,
+.popup article > img {
+  background: #edf6f1;
+  border-radius: 14px;
+  display: block;
+}
+.row img:first-child {
+  width: clamp(54px, 16vw, 72px);
+  flex: none;
+}
+.row svg:last-child {
+  flex: none;
+  color: var(--muted);
+}
+.popup {
+  border: 0;
+  border-radius: 24px;
+  width: min(410px, 92vw);
+  padding: 0;
+  color: var(--ink);
+}
+.popup::backdrop {
+  background: #09261db0;
+}
+.popup article {
+  padding: var(--lg);
+}
+.popup article > img {
+  width: 100%;
+  max-height: 42dvh;
+  object-fit: contain;
+}
+.popup h2 {
+  margin: 0 36px 16px 0;
+  font-size: 21px;
+}
+.popup button {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  padding: 12px;
+}
+.popup p {
+  line-height: 1.55;
+  margin-bottom: 0;
+}
+@media (max-width: 360px) {
+  .row svg:last-child {
+    display: none;
+  }
+}

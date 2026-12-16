@@ -1,0 +1,21 @@
+.account {
+  margin-bottom: var(--md);
+  font-size: 14px;
+}
+.account summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.account fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.account input,
+.account button {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  margin: 6px 0;
+}
