@@ -1,7 +1,5 @@
 import Player from "./Player";
 import { sequence, clock, remaining, start } from "../domain/timer";
-import Account from "./Account";
-import { cloud } from "../data/cloud";
 import { readPlan, writePlan } from "../data/plans";
 import ExerciseGuide from "./ExerciseGuide";
 import { useEffect, useState } from "react";
@@ -24,29 +22,23 @@ const icons = [Sun, Zap, Dumbbell, Wind];
 const today = () => new Date().toLocaleDateString("sv-SE");
 
 export default function App() {
-  const [owner, setOwner] = useState(cloud ? "" : "guest");
+  const owner = "guest";
   const [date, setDate] = useState(today);
   useEffect(() => {
-    const listener = cloud?.auth.onAuthStateChange((_, session) =>
-      setOwner(session?.user.id ?? "guest"),
-    );
     const refresh = () => setDate(today());
     const interval = setInterval(refresh, 30000);
     window.addEventListener("focus", refresh);
     return () => {
-      listener?.data.subscription.unsubscribe();
       clearInterval(interval);
       window.removeEventListener("focus", refresh);
     };
   }, []);
-  return owner ? (
+  return (
     <Player key={owner} owner={owner}>
       {(launch) => (
         <Today key={date} owner={owner} date={date} launch={launch} />
       )}
     </Player>
-  ) : (
-    <p>Загрузка…</p>
   );
 }
 function Today({
@@ -89,7 +81,6 @@ function Today({
           })}
         </time>
       </header>
-      <Account owner={owner} plan={plan} replace={setPlan} />
       {failed && <p role="status">Не удалось сохранить план на устройстве.</p>}
       <section className={s.hero}>
         <h1>Тренировка дня</h1>

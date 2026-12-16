@@ -25,9 +25,6 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://wpecxkedwjhwfnzvyayi.supabase.co' }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_i0AlrVQgxQG33oJO42yI5Q_xrF47VcI' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
