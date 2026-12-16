@@ -1,3 +1,4 @@
+import { validProfile } from "../../../src/domain/profile.ts";
 import postgres from "npm:postgres@3.4.7";
 import { timingSafeEqual } from "node:crypto";
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, {
@@ -145,6 +146,25 @@ Deno.serve(async (req) => {
       await sql`select owner_id from homefitness_private.sessions where token_hash=${hash} and expires_at>now()`;
     if (!account) return reply({}, 401);
     const owner = account.owner_id;
+    if (body.action === "getProfile" || body.action === "saveProfile") {
+      if (body.action === "saveProfile" && !validProfile(body.settings))
+        return reply({}, 400);
+      return await sql.begin(async (tx) => {
+        await tx`set local role authenticated`;
+        await tx`select set_config('homefitness.owner',${owner},true)`;
+        if (body.action === "getProfile") {
+          const [row] =
+            await tx`select settings,revision from homefitness_private.preferences where owner_id=${owner}`;
+          return reply(row ?? {});
+        }
+        const [row] =
+          await tx`insert into homefitness_private.preferences as p(owner_id,settings)
+ values(${owner},${JSON.stringify(body.settings)}::text::jsonb)
+ on conflict(owner_id) do update set settings=excluded.settings,revision=gen_random_uuid()
+ where p.revision=${body.revision ?? null}::uuid returning revision`;
+        return row ? reply(row) : reply({}, 409);
+      });
+    }
     const { day, moves, revision } = body;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return reply({}, 400);
     if (body.action !== "read" && body.action !== "write")

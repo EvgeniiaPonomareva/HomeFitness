@@ -24,7 +24,7 @@ export default function Account({
 }: {
   failed: boolean;
   back: () => void;
-  signedIn: (session: Session) => void;
+  signedIn: (session: Session, registered?: boolean) => void;
 }) {
   const [mode, setMode] = useState<Mode>("login");
   const [message, setMessage] = useState(
@@ -110,7 +110,7 @@ export default function Account({
               <code>{result.recovery}</code>
               <button
                 className={s.primary}
-                onClick={() => signedIn(result.account)}
+                onClick={() => signedIn(result.account, mode === "register")}
               >
                 Код сохранён, продолжить
               </button>

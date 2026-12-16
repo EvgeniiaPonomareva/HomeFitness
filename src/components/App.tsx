@@ -1,3 +1,6 @@
+import Profile from "./Profile";
+import { useProfile } from "../data/profile";
+import { UserRound } from "lucide-react";
 import Player from "./Player";
 import { sequence, clock, remaining, start } from "../domain/timer";
 import {
@@ -65,9 +68,13 @@ export default function App() {
     return (
       <Account
         failed={loginFailed}
-        signedIn={(session) => {
+        signedIn={(session, registered) => {
           remember(session);
-          history.replaceState(null, "", location.pathname);
+          history.replaceState(
+            null,
+            "",
+            registered ? "#profile" : location.pathname,
+          );
           setAccount(session);
           showLogin(false);
           setLoginFailed(false);
@@ -102,20 +109,44 @@ function Today({
   date,
   launch,
 }: {
-  launch: (plan: DailyWorkout) => void;
+  launch: (plan: DailyWorkout, rest?: number, sound?: boolean) => void;
   account: Session | null;
   leave: () => void;
   date: string;
 }) {
   const [expanded, setExpanded] = useState(true);
   const { plan, failed, status, busy, regenerate } = usePlan(account, date);
-  if (!plan) return <p>Загрузка тренировки…</p>;
+  const profile = useProfile(account);
+  const [open, setOpen] = useState(location.hash === "#profile");
+  useEffect(() => {
+    const route = () => setOpen(location.hash === "#profile");
+    window.addEventListener("hashchange", route);
+    return () => window.removeEventListener("hashchange", route);
+  }, []);
+  if (open) {
+    if (!profile.ready || profile.busy) return <p>Загрузка профиля…</p>;
+    return (
+      <Profile
+        {...profile}
+        guest={!account}
+        back={() => {
+          history.replaceState(null, "", location.pathname);
+          setOpen(false);
+        }}
+      />
+    );
+  }
+  if (!plan || !profile.ready) return <p>Загрузка тренировки…</p>;
   const all = plan.blocks.flatMap((b) => b.exercises);
   return (
     <main className={s.page}>
       <header>
         <img src={import.meta.env.BASE_URL + "icon.svg"} width="38" alt="" />
         HomeFitness
+        <a href="#profile" className={s.profile} aria-label="Профиль">
+          <UserRound size={20} />
+          <span>Профиль</span>
+        </a>
         {account ? (
           <button className={s.entry} onClick={leave}>
             Выйти
@@ -131,6 +162,7 @@ function Today({
           {status}
         </div>
       )}
+      {profile.message && <p role="status">{profile.message}</p>}
       {failed && <p role="status">Не удалось сохранить план на устройстве.</p>}
       <section className={s.hero}>
         <time dateTime={plan.date}>
@@ -144,10 +176,17 @@ function Today({
         <h1>Тренировка дня</h1>
         <div>
           <Clock3 size={19} />
-          {clock(remaining(sequence(all), start(0)))} <Layers size={19} />
+          {clock(
+            remaining(sequence(all, profile.settings?.rest), start(0)),
+          )}{" "}
+          <Layers size={19} />
           {all.length} упражнений
         </div>
-        <button onClick={() => launch(plan)}>
+        <button
+          onClick={() =>
+            launch(plan, profile.settings?.rest, profile.settings?.sound)
+          }
+        >
           <Play size={19} />
           Начать тренировку
         </button>

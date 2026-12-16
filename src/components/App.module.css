@@ -185,3 +185,25 @@
   text-align: left;
   font-size: 14px;
 }
+.profile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  color: inherit;
+  margin-left: auto;
+  min-width: 42px;
+  min-height: 42px;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.page header .entry {
+  margin-left: 4px;
+  padding: 10px 14px;
+}
+@media (max-width: 480px) {
+  .profile span {
+    display: none;
+  }
+}

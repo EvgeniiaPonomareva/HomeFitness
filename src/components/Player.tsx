@@ -26,15 +26,21 @@ import { guides } from "./ExerciseGuide";
 import { useSignals } from "./useSignals";
 import s from "./Player.module.css";
 
-type Session = { plan: DailyWorkout; timer: Timer; muted: boolean };
+type Session = {
+  plan: DailyWorkout;
+  timer: Timer;
+  muted: boolean;
+  rest?: number;
+};
 function restore(key: string): Session | null {
   try {
     const saved: Session = JSON.parse(sessionStorage.getItem(key) ?? "null");
     if (!validPlan(saved.plan, saved.plan.date)) return null;
     const { timer } = saved;
-    const phase = sequence(saved.plan.blocks.flatMap((b) => b.exercises))[
-      timer.step
-    ];
+    const phase = sequence(
+      saved.plan.blocks.flatMap((b) => b.exercises),
+      saved.rest,
+    )[timer.step];
     if (
       !phase ||
       !(timer.offset >= 0 && timer.offset < phase.seconds * 1000) ||
@@ -52,7 +58,9 @@ export default function Player({
   children,
 }: {
   owner: string;
-  children: (launch: (plan: DailyWorkout) => void) => React.ReactNode;
+  children: (
+    launch: (plan: DailyWorkout, rest?: number, sound?: boolean) => void,
+  ) => React.ReactNode;
 }) {
   const key = "HomeFitness:active:" + owner;
   const [session, setSession] = useState(() => restore(key));
@@ -66,7 +74,10 @@ export default function Player({
     () => plan?.blocks.flatMap((b) => b.exercises) ?? [],
     [plan],
   );
-  const phases = useMemo(() => sequence(list), [list]);
+  const phases = useMemo(
+    () => sequence(list, session?.rest),
+    [list, session?.rest],
+  );
   const phase = timer && phases[timer.step];
   const muted = session?.muted;
   const previous = useRef<Timer | null>(null);
@@ -100,9 +111,9 @@ export default function Player({
     }
   }, [session, phase, key]);
   if (!session || !timer)
-    return children((plan) => {
-      enable();
-      setSession({ plan, timer: start(Date.now()), muted: false });
+    return children((plan, rest = 15, sound = true) => {
+      if (sound) enable();
+      setSession({ plan, timer: start(Date.now()), muted: !sound, rest });
       window.scrollTo(0, 0);
     });
   const act = (action: Action) => {
