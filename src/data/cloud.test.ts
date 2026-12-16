@@ -1,18 +1,17 @@
 import { it, expect, vi, afterEach } from "vitest";
-import { googleUrl, encode, decode, sync, currentAccount } from "./cloud";
+import {
+  authenticate,
+  remember,
+  encode,
+  decode,
+  sync,
+  currentAccount,
+} from "./cloud";
 import { generate } from "../domain/workout";
 
 const plan = generate("2026-03-01");
 const user = { owner: "a".repeat(64), session: "test", expires: 300 };
 afterEach(() => vi.unstubAllGlobals());
-it("запрашивает только openid", () => {
-  const params = new URL(
-    googleUrl("client", "state", "nonce", "https://example.org/"),
-  ).searchParams;
-  expect(params.get("scope")).toBe("openid");
-  expect(params.get("response_type")).toBe("id_token");
-  expect(params.get("nonce")).toBe("nonce");
-});
 it("сохраняет только номера упражнений", () => {
   expect(decode(plan.date, encode(plan))).toEqual(plan);
   expect(() => decode(plan.date, Array(16).fill(1))).toThrow();
@@ -29,14 +28,22 @@ it("не заменяет новый план устаревшим", async () =>
   expect(result.plan).toEqual(plan);
   expect(fetch).toHaveBeenCalledTimes(1);
 });
-it("отклоняет чужой ответ входа до обращения к серверу", async () => {
-  vi.stubGlobal("location", { hash: "#id_token=x&state=y", pathname: "/" });
-  vi.stubGlobal("history", { replaceState: vi.fn() });
+it("не сохраняет пароль и одноразовый код в сессии", async () => {
+  const setItem = vi.fn();
+  vi.stubGlobal("sessionStorage", { setItem });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(Response.json({ ...user, recovery: "one-time" })),
+  );
+  const result = await authenticate("register", "test_user", "test password");
+  remember(result.account);
+  expect(setItem).toHaveBeenCalledWith("hf-plan-session", JSON.stringify(user));
+  expect(result.recovery).toBe("one-time");
+});
+it("не восстанавливает просроченную сессию", async () => {
   vi.stubGlobal("sessionStorage", {
-    getItem: () => JSON.stringify({ state: "z" }),
+    getItem: () => JSON.stringify(user),
     removeItem: vi.fn(),
   });
-  vi.stubGlobal("fetch", vi.fn());
-  await expect(currentAccount()).rejects.toThrow();
-  expect(fetch).not.toHaveBeenCalled();
+  expect(await currentAccount()).toBeNull();
 });

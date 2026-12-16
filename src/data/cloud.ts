@@ -5,8 +5,8 @@ import {
   type DailyWorkout,
 } from "../domain/workout";
 const endpoint =
-  "https://wpecxkedwjhwfnzvyayi.supabase.co/functions/v1/google-plan";
-const loginKey = "hf-google-login";
+  "https://wpecxkedwjhwfnzvyayi.supabase.co/functions/v1/fitness-account";
+
 const sessionKey = "hf-plan-session";
 export type Account = { owner: string; session: string; expires: number };
 export class SyncError extends Error {
@@ -19,76 +19,51 @@ async function post(body: object) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(25000),
     referrerPolicy: "no-referrer",
   });
   if (!response.ok) throw new SyncError(response.status);
   return response.json();
 }
-export function googleUrl(
-  client: string,
-  state: string,
-  nonce: string,
-  redirect: string,
+export type Mode = "login" | "register" | "recover";
+export async function authenticate(
+  action: Mode,
+  login: string,
+  password: string,
+  code?: string,
 ) {
-  const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-  url.search = new URLSearchParams({
-    client_id: client,
-    response_type: "id_token",
-    scope: "openid",
-    state,
-    nonce,
-    redirect_uri: redirect,
-    prompt: "select_account",
-  }).toString();
-  return url.href;
+  const { owner, session, expires, recovery } = await post({
+    action,
+    login: login.trim(),
+    password,
+    code: code?.trim(),
+  });
+  const account: Account = { owner, session, expires };
+  return { account, recovery: recovery as string | undefined };
 }
-export async function login() {
-  const { client } = await post({ action: "config" });
-  const state = crypto.randomUUID(),
-    nonce = crypto.randomUUID();
-  sessionStorage.setItem(
-    loginKey,
-    JSON.stringify({ state, nonce, time: Date.now() }),
-  );
-  location.assign(
-    googleUrl(client, state, nonce, location.origin + import.meta.env.BASE_URL),
-  );
+export function remember(account: Account) {
+  try {
+    sessionStorage.setItem(sessionKey, JSON.stringify(account));
+  } catch {
+    /* In-memory session only. */
+  }
 }
-export function logout() {
-  sessionStorage.removeItem(sessionKey);
+export function logout(account: Account) {
+  try {
+    sessionStorage.removeItem(sessionKey);
+  } catch {
+    /* No browser storage. */
+  }
+  void post({ action: "logout", session: account.session }).catch(() => {});
 }
 export async function currentAccount(): Promise<Account | null> {
-  const fragment = new URLSearchParams(location.hash.slice(1));
-  if (
-    fragment.has("id_token") ||
-    fragment.has("error") ||
-    fragment.has("access_token")
-  ) {
-    history.replaceState(null, "", location.pathname);
-    const pending = JSON.parse(sessionStorage.getItem(loginKey) ?? "null");
-    sessionStorage.removeItem(loginKey);
-    if (
-      !pending ||
-      !fragment.get("id_token") ||
-      pending.state !== fragment.get("state") ||
-      Date.now() - pending.time > 600000
-    )
-      throw Error();
-    const account = await post({
-      action: "login",
-      token: fragment.get("id_token"),
-      nonce: pending.nonce,
-    });
-    sessionStorage.setItem(sessionKey, JSON.stringify(account));
-  }
   const cached = JSON.parse(sessionStorage.getItem(sessionKey) ?? "null");
   if (
     cached?.expires > Date.now() / 1000 &&
     /^[a-f0-9]{64}$/.test(cached.owner)
   )
     return cached;
-  logout();
+  sessionStorage.removeItem(sessionKey);
   return null;
 }
 // The deployed catalog uses fixed numeric IDs 0–19. Keep its order stable.

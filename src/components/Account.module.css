@@ -34,7 +34,7 @@
   text-align: center;
 }
 .banner {
-  height: clamp(105px, 19svh, 172px);
+  height: clamp(105px, 15svh, 130px);
   background: url(/hills.svg) right center/cover;
   display: grid;
   place-items: end center;
@@ -53,27 +53,9 @@
   margin: 0;
   letter-spacing: -0.04em;
 }
-.content p,
-.content small,
-.content footer {
-  color: var(--muted);
-  line-height: 1.55;
-}
 .content p {
   font-size: 15px;
   margin: 10px 0 22px;
-}
-.content .google {
-  width: 100%;
-  border: 1px solid #747775;
-  border-radius: 32px;
-  color: #1f1f1f;
-}
-.content .google:hover {
-  background: #f7f9fc;
-}
-.content .google:disabled {
-  opacity: 0.65;
 }
 .content .guest {
   margin: 12px auto 0;
@@ -85,18 +67,6 @@
   margin: 0 auto;
   max-width: 250px;
 }
-.content footer {
-  display: flex;
-  text-align: left;
-  gap: 10px;
-  border-top: 1px solid var(--line);
-  margin-top: 22px;
-  padding-top: 18px;
-  font-size: 13px;
-}
-.content footer svg {
-  flex: none;
-}
 .content p.error {
   color: #95341d;
   font-size: 14px;
@@ -104,6 +74,82 @@
 }
 @media (min-height: 800px) {
   .page {
-    padding-top: 7svh;
+    padding-top: 3svh;
   }
+}
+.content p {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.content label {
+  display: block;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 700;
+  margin: 14px 0 6px;
+}
+.content input {
+  font: 400 16px var(--font);
+  display: block;
+  background: var(--paper);
+  border: 1px solid #cedbd5;
+  color: var(--ink);
+  border-radius: 14px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 13px;
+  margin-top: 6px;
+}
+.content input:focus {
+  outline: 2px solid #19755b;
+}
+.field {
+  position: relative;
+}
+.field input {
+  padding-right: 48px;
+}
+.field button {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 46px;
+  color: var(--muted);
+}
+.content .primary {
+  background: var(--ink);
+  color: var(--lime);
+  width: 100%;
+  border-radius: 26px;
+  margin-top: 16px;
+}
+.content .forgot {
+  margin-left: auto;
+  font-size: 13px;
+  min-height: 36px;
+  padding: 0;
+}
+.forgot + .primary {
+  margin-top: 4px;
+}
+.content button:disabled {
+  opacity: 0.6;
+}
+.content .skip {
+  width: 100%;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 8px;
+  padding-top: 12px;
+}
+.content code {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+  letter-spacing: 1px;
+  background: var(--paper);
+  padding: 16px;
+  border-radius: 12px;
+  font-size: 18px;
 }

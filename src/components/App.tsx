@@ -1,6 +1,11 @@
 import Player from "./Player";
 import { sequence, clock, remaining, start } from "../domain/timer";
-import { currentAccount, logout, type Account as Session } from "../data/cloud";
+import {
+  currentAccount,
+  remember,
+  logout,
+  type Account as Session,
+} from "../data/cloud";
 import Account from "./Account";
 import { usePlan } from "../data/usePlan";
 import ExerciseGuide from "./ExerciseGuide";
@@ -60,6 +65,13 @@ export default function App() {
     return (
       <Account
         failed={loginFailed}
+        signedIn={(session) => {
+          remember(session);
+          history.replaceState(null, "", location.pathname);
+          setAccount(session);
+          showLogin(false);
+          setLoginFailed(false);
+        }}
         back={() => {
           history.replaceState(null, "", location.pathname);
           showLogin(false);
@@ -74,7 +86,7 @@ export default function App() {
           key={date}
           account={account}
           leave={() => {
-            logout();
+            if (account) logout(account);
             setAccount(null);
           }}
           date={date}
