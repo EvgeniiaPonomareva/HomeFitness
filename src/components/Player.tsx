@@ -1,3 +1,7 @@
+import Feedback from "./Feedback";
+import { useFeedback } from "../data/feedback";
+import type { Account } from "../data/cloud";
+import type { Ratings } from "../domain/progress";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Volume2,
@@ -55,13 +59,18 @@ function restore(key: string): Session | null {
 
 export default function Player({
   owner,
+  account,
   children,
 }: {
   owner: string;
+  account: Account | null;
   children: (
     launch: (plan: DailyWorkout, rest?: number, sound?: boolean) => void,
+    ratings: Ratings,
+    message: string,
   ) => React.ReactNode;
 }) {
+  const feedback = useFeedback(account);
   const key = "HomeFitness:active:" + owner;
   const [session, setSession] = useState(() => restore(key));
   const [exit, setExit] = useState(false);
@@ -110,12 +119,17 @@ export default function Player({
       /* Playback works with browser storage disabled. */
     }
   }, [session, phase, key]);
+  if (!feedback.ratings && !session) return <p>Загрузка тренировки…</p>;
   if (!session || !timer)
-    return children((plan, rest = 15, sound = true) => {
-      if (sound) enable();
-      setSession({ plan, timer: start(Date.now()), muted: !sound, rest });
-      window.scrollTo(0, 0);
-    });
+    return children(
+      (plan, rest = 15, sound = true) => {
+        if (sound) enable();
+        setSession({ plan, timer: start(Date.now()), muted: !sound, rest });
+        window.scrollTo(0, 0);
+      },
+      feedback.ratings!,
+      feedback.message,
+    );
   const act = (action: Action) => {
     if (action === "resume" && !muted) enable();
     setSession((current) =>
@@ -139,10 +153,21 @@ export default function Player({
         <p>
           Выполнено упражнений {timer.done.length} из {list.length}
         </p>
-        <p>Время без пауз {clock(Math.floor(timer.elapsed / 1000))}</p>
-        <button className={s.primary} onClick={() => setSession(null)}>
-          Вернуться к плану
-        </button>
+        <p>Время занятия {clock(Math.floor(timer.elapsed / 1000))}</p>
+        {timer.done.length > 0 && feedback.ratings ? (
+          <Feedback
+            day={session.plan.date}
+            ratings={feedback.ratings}
+            done={timer.done.length}
+            total={list.length}
+            save={feedback.save}
+            close={() => setSession(null)}
+          />
+        ) : (
+          <button className={s.primary} onClick={() => setSession(null)}>
+            Вернуться к плану
+          </button>
+        )}
       </main>
     );
   const ex = list[phase.index];

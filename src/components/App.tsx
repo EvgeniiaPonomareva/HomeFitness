@@ -1,3 +1,4 @@
+import { loadStep, prescribe, type Ratings } from "../domain/progress";
 import { personalize } from "../domain/personal";
 import Profile from "./Profile";
 import { useProfile } from "../data/profile";
@@ -88,10 +89,12 @@ export default function App() {
       />
     );
   return (
-    <Player key={owner} owner={owner}>
-      {(launch) => (
+    <Player account={account} key={owner} owner={owner}>
+      {(launch, ratings, feedbackMessage) => (
         <Today
           key={date}
+          ratings={ratings}
+          feedbackMessage={feedbackMessage}
           account={account}
           leave={() => {
             if (account) logout(account);
@@ -105,11 +108,15 @@ export default function App() {
   );
 }
 function Today({
+  ratings,
+  feedbackMessage,
   account,
   leave,
   date,
   launch,
 }: {
+  ratings: Ratings;
+  feedbackMessage: string;
   launch: (plan: DailyWorkout, rest?: number, sound?: boolean) => void;
   account: Session | null;
   leave: () => void;
@@ -145,8 +152,11 @@ function Today({
   }
   if (!seed || !profile.ready || profile.busy)
     return <p>Загрузка тренировки…</p>;
-  const custom = profile.settings ? personalize(seed, profile.settings) : null;
-  const plan: DailyWorkout = custom?.plan ?? seed;
+  const step = loadStep(ratings, date);
+  const custom = profile.settings
+    ? personalize(seed, profile.settings, step)
+    : null;
+  const plan: DailyWorkout = prescribe(custom?.plan ?? seed, step);
   const all = plan.blocks.flatMap((b) => b.exercises);
   return (
     <main className={s.page}>
@@ -172,6 +182,7 @@ function Today({
           {status}
         </div>
       )}
+      {feedbackMessage && <p className={s.note}>{feedbackMessage}</p>}
       {profile.message && <p role="status">{profile.message}</p>}
       {failed && <p role="status">Не удалось сохранить план на устройстве.</p>}
       <section className={s.hero}>
@@ -254,6 +265,17 @@ function Today({
                     </p>
                   )}
                 </aside>
+              )}
+              {i === 2 && (
+                <p className={s.note}>
+                  {step !== 0 && (
+                    <>
+                      Нагрузка {step > 0 ? "+" : ""}
+                      {step} ·{" "}
+                    </>
+                  )}
+                  Цель на подход. Закончи раньше, если устаёшь.
+                </p>
               )}
               {expanded && (
                 <ol>

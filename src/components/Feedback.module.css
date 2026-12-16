@@ -1,0 +1,38 @@
+.card {
+  margin: var(--lg) auto;
+  background: var(--surface);
+  padding: var(--md);
+  border-radius: 24px;
+  border: 1px solid var(--line);
+}
+.card h2 {
+  margin: 0 0 var(--md);
+  font-size: 19px;
+}
+.options {
+  display: grid;
+  gap: var(--sm);
+}
+.options button {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.options button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--lime);
+}
+.card p {
+  font-size: 14px;
+}
+.card button.save,
+.card button.back {
+  width: 100%;
+}
+.card button.save {
+  background: var(--ink);
+  color: var(--lime);
+  margin-bottom: var(--sm);
+}
+.card button.back {
+  font-size: 14px;
+}
