@@ -165,3 +165,23 @@
   font-size: 14px;
   color: var(--muted);
 }
+.page header .entry {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: 0;
+  border: 1px solid #adc1b9;
+  padding: 10px 20px;
+  border-radius: 24px;
+  text-decoration: none;
+  margin-left: auto;
+}
+.page header .entry:hover {
+  background: #e5eee5;
+}
+.page .hero time {
+  color: white;
+  margin: 0 0 8px;
+  text-align: left;
+  font-size: 14px;
+}

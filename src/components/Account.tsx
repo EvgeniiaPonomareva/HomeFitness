@@ -1,115 +1,223 @@
-import { useState } from "react";
-import { cloud, upload, download } from "../data/cloud";
-import type { DailyWorkout } from "../domain/workout";
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
+import {
+  authenticate,
+  SyncError,
+  type Account as Session,
+  type Mode,
+} from "../data/cloud";
 import s from "./Account.module.css";
+const titles = {
+  login: "Вход в HomeFitness",
+  register: "Создать аккаунт",
+  recover: "Восстановить доступ",
+};
+const actions = {
+  login: "Войти",
+  register: "Зарегистрироваться",
+  recover: "Изменить пароль",
+};
 export default function Account({
-  owner,
-  plan,
-  replace,
+  failed,
+  back,
+  signedIn,
 }: {
-  owner: string;
-  plan: DailyWorkout;
-  replace: (plan: DailyWorkout) => void;
+  failed: boolean;
+  back: () => void;
+  signedIn: (session: Session) => void;
 }) {
-  const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");
+  const [mode, setMode] = useState<Mode>("login");
+  const [message, setMessage] = useState(
+    failed ? "Войдите заново, чтобы продолжить." : "",
+  );
   const [busy, setBusy] = useState(false);
-  if (!cloud) return null;
-  const auth = cloud.auth;
-  async function run(action: () => Promise<string>) {
+  const [visible, show] = useState(false);
+  const [result, setResult] = useState<{
+    account: Session;
+    recovery?: string;
+  }>();
+  const [login, setLogin] = useState("");
+  useEffect(() => {
+    document.title = titles[mode];
+    return () => {
+      document.title = "HomeFitness — Тренировка дня";
+    };
+  }, [mode]);
+  function switchTo(next: Mode) {
+    setMode(next);
+    show(false);
+    setMessage("");
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const data = new FormData(event.currentTarget);
+    const password = String(data.get("password"));
+    if (!/^[-_a-zA-Z0-9а-яА-ЯёЁ]{3,32}$/u.test(login.trim()))
+      return setMessage(
+        "Логин должен содержать от 3 до 32 символов. Используйте буквы, цифры, дефис или подчёркивание.",
+      );
+    if (mode !== "login" && password !== data.get("confirm"))
+      return setMessage("Пароли не совпадают.");
     setBusy(true);
     setMessage("");
     try {
-      setMessage(await action());
-    } catch {
+      const response = await authenticate(
+        mode,
+        login,
+        password,
+        data.get("code")?.toString(),
+      );
+      if (response.recovery) setResult(response);
+      else signedIn(response.account);
+    } catch (error) {
+      const status = error instanceof SyncError ? error.status : 0;
       setMessage(
-        "Не удалось выполнить действие. Проверьте подключение и повторите.",
+        status === 409
+          ? "Этот логин уже занят. Выберите другой."
+          : status === 429
+            ? "Слишком много попыток. Попробуйте через 10 минут."
+            : status === 401
+              ? mode === "recover"
+                ? "Проверьте логин и код восстановления."
+                : "Неверный логин или пароль."
+              : "Не удалось подключиться. Попробуйте ещё раз.",
       );
     } finally {
       setBusy(false);
     }
   }
   return (
-    <details className={s.account}>
-      <summary>
-        {owner === "guest" ? "Войти для сохранения в облаке" : "План в облаке"}
-      </summary>
-      <fieldset disabled={busy}>
-        {owner === "guest" ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(async () => {
-                const { error } = await auth.signInWithOtp({
-                  email,
-                  options: {
-                    emailRedirectTo: location.origin + import.meta.env.BASE_URL,
-                  },
-                });
-                if (error) throw error;
-                return "Откройте ссылку из письма в этом браузере.";
-              });
-            }}
-          >
-            <p>
-              Гостевой план останется на устройстве. У каждого аккаунта свой
-              план.
-            </p>
-            <input
-              aria-label="Электронная почта"
-              placeholder="Электронная почта"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <button>Получить ссылку для входа</button>
-          </form>
-        ) : (
-          <>
-            <p>
-              Копирование вручную. При сохранении заменяется облачный план на
-              сегодня.
-            </p>
-            <button
-              onClick={() =>
-                run(async () => {
-                  await upload(owner, plan);
-                  return "План сохранён в облаке.";
-                })
-              }
-            >
-              Сохранить в облаке
-            </button>
-            <button
-              onClick={() =>
-                run(async () => {
-                  const saved = await download(owner, plan.date);
-                  if (!saved) return "На сегодня нет сохранённого плана.";
-                  if (!confirm("Заменить текущий план облачной копией?"))
-                    return "";
-                  replace(saved);
-                  return "План загружен.";
-                })
-              }
-            >
-              Загрузить из облака
-            </button>
-            <button
-              onClick={() =>
-                run(async () => {
-                  const { error } = await auth.signOut({ scope: "local" });
-                  if (error) throw error;
-                  return "";
-                })
-              }
-            >
-              Выйти
-            </button>
-          </>
-        )}
-      </fieldset>
-      <div role="status">{message}</div>
-    </details>
+    <main className={s.page}>
+      {!result && (
+        <button className={s.back} disabled={busy} onClick={back}>
+          <ArrowLeft size={18} />К тренировке
+        </button>
+      )}
+      <section className={s.card}>
+        <div className={s.banner}>
+          <img alt="" width="50" src={import.meta.env.BASE_URL + "icon.svg"} />
+        </div>
+        <div className={s.content}>
+          {result ? (
+            <>
+              <h1>Код восстановления</h1>
+              <p>
+                Сохрани этот одноразовый код в менеджере паролей. Он понадобится
+                вместе с логином, если забудешь пароль. Повторно код не
+                показывается.
+              </p>
+              <code>{result.recovery}</code>
+              <button
+                className={s.primary}
+                onClick={() => signedIn(result.account)}
+              >
+                Код сохранён, продолжить
+              </button>
+            </>
+          ) : (
+            <>
+              <h1>{titles[mode]}</h1>
+              <form key={mode} onSubmit={submit}>
+                <label>
+                  Логин
+                  <input
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    autoComplete="username"
+                    name="login"
+                    value={login}
+                    onChange={(e) => setLogin(e.target.value)}
+                    required
+                    maxLength={32}
+                    placeholder={
+                      mode === "register" ? "Придумай псевдоним" : "Введи логин"
+                    }
+                  />
+                </label>
+                {mode === "recover" && (
+                  <label>
+                    Одноразовый код
+                    <input
+                      name="code"
+                      required
+                      autoComplete="off"
+                      autoCapitalize="none"
+                    />
+                  </label>
+                )}
+                <label htmlFor="password">
+                  {mode === "recover" ? "Новый пароль" : "Пароль"}
+                </label>
+                <div className={s.field}>
+                  <input
+                    id="password"
+                    name="password"
+                    type={visible ? "text" : "password"}
+                    required
+                    minLength={12}
+                    maxLength={128}
+                    placeholder={
+                      mode === "login" ? "Введи пароль" : "Не менее 12 символов"
+                    }
+                    autoComplete={
+                      mode === "login" ? "current-password" : "new-password"
+                    }
+                  />
+                  <button
+                    type="button"
+                    aria-label={visible ? "Скрыть пароль" : "Показать пароль"}
+                    onClick={() => show(!visible)}
+                  >
+                    {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+                  </button>
+                </div>
+                {mode !== "login" && (
+                  <label>
+                    Повтори пароль
+                    <input
+                      name="confirm"
+                      required
+                      type={visible ? "text" : "password"}
+                      autoComplete="new-password"
+                    />
+                  </label>
+                )}
+                {mode === "login" && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className={s.forgot}
+                    onClick={() => switchTo("recover")}
+                  >
+                    Забыли пароль?
+                  </button>
+                )}
+                {message && (
+                  <p className={s.error} role="alert">
+                    {message}
+                  </p>
+                )}
+                <button className={s.primary} disabled={busy}>
+                  {busy ? "Подождите…" : actions[mode]}
+                </button>
+              </form>
+              <button
+                disabled={busy}
+                className={s.guest}
+                onClick={() =>
+                  switchTo(mode === "login" ? "register" : "login")
+                }
+              >
+                {mode === "login" ? "Создать аккаунт" : "Вернуться ко входу"}
+              </button>
+              <button disabled={busy} className={s.skip} onClick={back}>
+                Продолжить без входа
+              </button>
+            </>
+          )}
+        </div>
+      </section>
+    </main>
   );
 }

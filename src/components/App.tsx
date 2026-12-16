@@ -1,8 +1,13 @@
 import Player from "./Player";
 import { sequence, clock, remaining, start } from "../domain/timer";
+import {
+  currentAccount,
+  remember,
+  logout,
+  type Account as Session,
+} from "../data/cloud";
 import Account from "./Account";
-import { cloud } from "../data/cloud";
-import { readPlan, writePlan } from "../data/plans";
+import { usePlan } from "../data/usePlan";
 import ExerciseGuide from "./ExerciseGuide";
 import { useEffect, useState } from "react";
 import {
@@ -17,62 +22,93 @@ import {
   CalendarDays,
   ChevronDown,
 } from "lucide-react";
-import { duration, generate, type DailyWorkout } from "../domain/workout";
+import { duration, type DailyWorkout } from "../domain/workout";
 import s from "./App.module.css";
 
 const icons = [Sun, Zap, Dumbbell, Wind];
 const today = () => new Date().toLocaleDateString("sv-SE");
 
 export default function App() {
-  const [owner, setOwner] = useState(cloud ? "" : "guest");
+  const [account, setAccount] = useState<Session | null>();
+  const [loginPage, showLogin] = useState(location.hash === "#login");
+  const [loginFailed, setLoginFailed] = useState(false);
+  useEffect(() => {
+    const route = () => {
+      showLogin(location.hash === "#login");
+      setLoginFailed(false);
+    };
+    window.addEventListener("hashchange", route);
+    void currentAccount()
+      .then(setAccount)
+      .catch(() => {
+        setAccount(null);
+        setLoginFailed(true);
+        showLogin(true);
+        history.replaceState(null, "", "#login");
+      });
+    return () => window.removeEventListener("hashchange", route);
+  }, []);
+  const owner = account?.owner ?? "guest";
+
   const [date, setDate] = useState(today);
   useEffect(() => {
-    const listener = cloud?.auth.onAuthStateChange((_, session) =>
-      setOwner(session?.user.id ?? "guest"),
-    );
     const refresh = () => setDate(today());
     const interval = setInterval(refresh, 30000);
     window.addEventListener("focus", refresh);
     return () => {
-      listener?.data.subscription.unsubscribe();
       clearInterval(interval);
       window.removeEventListener("focus", refresh);
     };
   }, []);
-  return owner ? (
+  if (account === undefined) return <p>Загрузка…</p>;
+  if (loginPage && !account)
+    return (
+      <Account
+        failed={loginFailed}
+        signedIn={(session) => {
+          remember(session);
+          history.replaceState(null, "", location.pathname);
+          setAccount(session);
+          showLogin(false);
+          setLoginFailed(false);
+        }}
+        back={() => {
+          history.replaceState(null, "", location.pathname);
+          showLogin(false);
+          setLoginFailed(false);
+        }}
+      />
+    );
+  return (
     <Player key={owner} owner={owner}>
       {(launch) => (
-        <Today key={date} owner={owner} date={date} launch={launch} />
+        <Today
+          key={date}
+          account={account}
+          leave={() => {
+            if (account) logout(account);
+            setAccount(null);
+          }}
+          date={date}
+          launch={launch}
+        />
       )}
     </Player>
-  ) : (
-    <p>Загрузка…</p>
   );
 }
 function Today({
-  owner,
+  account,
+  leave,
   date,
   launch,
 }: {
   launch: (plan: DailyWorkout) => void;
-  owner: string;
+  account: Session | null;
+  leave: () => void;
   date: string;
 }) {
-  const [plan, setPlan] = useState<DailyWorkout>();
   const [expanded, setExpanded] = useState(true);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let active = true;
-    void readPlan(owner, date).then((p) => {
-      if (active) setPlan(p);
-    });
-    return () => {
-      active = false;
-    };
-  }, [owner, date]);
-  useEffect(() => {
-    if (plan) void writePlan(owner, plan).then((ok) => setFailed(!ok));
-  }, [owner, plan]);
+  const { plan, failed, status, busy, regenerate } = usePlan(account, date);
   if (!plan) return <p>Загрузка тренировки…</p>;
   const all = plan.blocks.flatMap((b) => b.exercises);
   return (
@@ -80,18 +116,31 @@ function Today({
       <header>
         <img src={import.meta.env.BASE_URL + "icon.svg"} width="38" alt="" />
         HomeFitness
+        {account ? (
+          <button className={s.entry} onClick={leave}>
+            Выйти
+          </button>
+        ) : (
+          <a className={s.entry} href="#login">
+            Войти
+          </a>
+        )}
+      </header>
+      {account && (
+        <div role="status" className={s.note}>
+          {status}
+        </div>
+      )}
+      {failed && <p role="status">Не удалось сохранить план на устройстве.</p>}
+      <section className={s.hero}>
         <time dateTime={plan.date}>
-          <CalendarDays size={17} />
+          <CalendarDays size={16} />
           {new Date(plan.date + "T12:00").toLocaleDateString("ru", {
             weekday: "long",
             day: "numeric",
             month: "long",
           })}
         </time>
-      </header>
-      <Account owner={owner} plan={plan} replace={setPlan} />
-      {failed && <p role="status">Не удалось сохранить план на устройстве.</p>}
-      <section className={s.hero}>
         <h1>Тренировка дня</h1>
         <div>
           <Clock3 size={19} />
@@ -102,10 +151,7 @@ function Today({
           <Play size={19} />
           Начать тренировку
         </button>
-        <button
-          className={s.shuffle}
-          onClick={() => setPlan(generate(date, plan))}
-        >
+        <button className={s.shuffle} disabled={busy} onClick={regenerate}>
           <Shuffle size={19} />
           Новая тренировка
         </button>
