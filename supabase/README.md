@@ -6,7 +6,7 @@
 
 1. Для нового проекта примените SQL из migrations один раз через Supabase SQL Editor или используйте Supabase CLI с привязанным проектом.
 2. В Authentication → URL Configuration добавьте https://evgeniiaponomareva.github.io/HomeFitness/ в Redirect URLs. Разрешите вход по ссылке из письма.
-3. В GitHub → Settings → Secrets and variables → Actions → Variables задайте VITE_SUPABASE_URL и VITE_SUPABASE_PUBLISHABLE_KEY (sb_publishable_…). Для локальной разработки используйте .env.local. Значения VITE_ доступны посетителям. Не используйте service_role или секретные ключи.
+3. Для HomeFitness публичные параметры заданы в deploy.yml. Чтобы заменить проект, в GitHub → Settings → Secrets and variables → Actions → Variables задайте VITE_SUPABASE_URL и VITE_SUPABASE_PUBLISHABLE_KEY (sb_publishable_…). Для локальной разработки используйте .env.local. Значения VITE_ доступны посетителям. Не используйте service_role или секретные ключи.
 4. Запустите новую сборку. Проверьте вход, сохранение и загрузку на двух устройствах. У второго аккаунта не должно быть доступа к плану первого.
 
 Облачное копирование плана запускается вручную. Последняя запись заменяет план за выбранный день. История, предпочтения и прогресс пока представлены только таблицами. Тест schema.test.ts проверяет миграцию и политики доступа через PGlite с имитацией auth.uid().
