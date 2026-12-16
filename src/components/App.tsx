@@ -235,27 +235,26 @@ function Today({
                     : duration(exercises) + " мин"}
                 </small>
               </h3>
-              {i === 2 &&
-                custom &&
-                (custom.missed.length > 0 || custom.names.length === 1) && (
-                  <aside className={s.focus}>
-                    <strong>
-                      Сегодня тренируем{" "}
-                      {custom.primary.join(", ").toLowerCase()}
-                    </strong>
-                    {custom.missed.map((group) => (
-                      <p key={group}>
-                        Для группы «{group}» пока нет подходящих упражнений.
-                      </p>
-                    ))}
-                    {custom.names.length === 1 && (
-                      <p>
-                        В этом блоке повторяется одно упражнение. При усталости
-                        заверши блок раньше.
-                      </p>
-                    )}
-                  </aside>
-                )}
+              {i === 2 && custom && (
+                <aside className={s.focus}>
+                  <strong>
+                    {custom.missed.length
+                      ? custom.primary.join(" · ")
+                      : custom.targets.join(" · ") || "Всё тело"}
+                  </strong>
+                  {custom.missed.map((group) => (
+                    <p key={group}>
+                      Для группы «{group}» пока нет подходящих упражнений.
+                    </p>
+                  ))}
+                  {custom.names.length === 1 && (
+                    <p>
+                      В этом блоке повторяется одно упражнение. При усталости
+                      заверши блок раньше.
+                    </p>
+                  )}
+                </aside>
+              )}
               {expanded && (
                 <ol>
                   {exercises.map((ex, j) => (
