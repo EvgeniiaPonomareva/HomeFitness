@@ -1,3 +1,7 @@
+import { personalize } from "../domain/personal";
+import Profile from "./Profile";
+import { useProfile } from "../data/profile";
+import { UserRound } from "lucide-react";
 import Player from "./Player";
 import { sequence, clock, remaining, start } from "../domain/timer";
 import {
@@ -65,9 +69,13 @@ export default function App() {
     return (
       <Account
         failed={loginFailed}
-        signedIn={(session) => {
+        signedIn={(session, registered) => {
           remember(session);
-          history.replaceState(null, "", location.pathname);
+          history.replaceState(
+            null,
+            "",
+            registered ? "#profile" : location.pathname,
+          );
           setAccount(session);
           showLogin(false);
           setLoginFailed(false);
@@ -102,20 +110,53 @@ function Today({
   date,
   launch,
 }: {
-  launch: (plan: DailyWorkout) => void;
+  launch: (plan: DailyWorkout, rest?: number, sound?: boolean) => void;
   account: Session | null;
   leave: () => void;
   date: string;
 }) {
   const [expanded, setExpanded] = useState(true);
-  const { plan, failed, status, busy, regenerate } = usePlan(account, date);
-  if (!plan) return <p>Загрузка тренировки…</p>;
+  const {
+    plan: seed,
+    failed,
+    status,
+    busy,
+    regenerate,
+  } = usePlan(account, date);
+  const profile = useProfile(account);
+  const [open, setOpen] = useState(location.hash === "#profile");
+  useEffect(() => {
+    const route = () => setOpen(location.hash === "#profile");
+    window.addEventListener("hashchange", route);
+    return () => window.removeEventListener("hashchange", route);
+  }, []);
+  if (open) {
+    if (!profile.ready || profile.busy) return <p>Загрузка профиля…</p>;
+    return (
+      <Profile
+        {...profile}
+        guest={!account}
+        back={() => {
+          history.replaceState(null, "", location.pathname);
+          setOpen(false);
+        }}
+      />
+    );
+  }
+  if (!seed || !profile.ready || profile.busy)
+    return <p>Загрузка тренировки…</p>;
+  const custom = profile.settings ? personalize(seed, profile.settings) : null;
+  const plan: DailyWorkout = custom?.plan ?? seed;
   const all = plan.blocks.flatMap((b) => b.exercises);
   return (
     <main className={s.page}>
       <header>
         <img src={import.meta.env.BASE_URL + "icon.svg"} width="38" alt="" />
         HomeFitness
+        <a href="#profile" className={s.profile} aria-label="Профиль">
+          <UserRound size={20} />
+          <span>Профиль</span>
+        </a>
         {account ? (
           <button className={s.entry} onClick={leave}>
             Выйти
@@ -131,6 +172,7 @@ function Today({
           {status}
         </div>
       )}
+      {profile.message && <p role="status">{profile.message}</p>}
       {failed && <p role="status">Не удалось сохранить план на устройстве.</p>}
       <section className={s.hero}>
         <time dateTime={plan.date}>
@@ -141,13 +183,23 @@ function Today({
             month: "long",
           })}
         </time>
-        <h1>Тренировка дня</h1>
+        <h1>{custom?.restDay ? "День отдыха" : "Тренировка дня"}</h1>
+        {custom?.restDay && (
+          <p>Следующее занятие — {custom.next}. Можно начать сегодня.</p>
+        )}
         <div>
           <Clock3 size={19} />
-          {clock(remaining(sequence(all), start(0)))} <Layers size={19} />
-          {all.length} упражнений
+          {clock(
+            remaining(sequence(all, profile.settings?.rest), start(0)),
+          )}{" "}
+          <Layers size={19} />
+          {all.length} интервалов
         </div>
-        <button onClick={() => launch(plan)}>
+        <button
+          onClick={() =>
+            launch(plan, profile.settings?.rest, profile.settings?.sound)
+          }
+        >
           <Play size={19} />
           Начать тренировку
         </button>
@@ -163,8 +215,9 @@ function Today({
         </button>
       </div>
       <p className={s.note}>
-        Время блоков указано без отдыха. В общее время входят подготовка и
-        перерывы.
+        {custom
+          ? "Паузы уже включены во время блоков."
+          : "Время блоков указано без пауз."}
       </p>
       <div className={s.grid} aria-live="polite">
         {plan.blocks.map(({ stage, exercises }, i) => {
@@ -176,12 +229,37 @@ function Today({
                   <Icon size={22} />
                 </span>
                 {stage}
-                <small>{duration(exercises)} мин</small>
+                <small>
+                  {custom
+                    ? clock(custom.budgets[i])
+                    : duration(exercises) + " мин"}
+                </small>
               </h3>
+              {i === 2 &&
+                custom &&
+                (custom.missed.length > 0 || custom.names.length === 1) && (
+                  <aside className={s.focus}>
+                    <strong>
+                      Сегодня тренируем{" "}
+                      {custom.primary.join(", ").toLowerCase()}
+                    </strong>
+                    {custom.missed.map((group) => (
+                      <p key={group}>
+                        Для группы «{group}» пока нет подходящих упражнений.
+                      </p>
+                    ))}
+                    {custom.names.length === 1 && (
+                      <p>
+                        В этом блоке повторяется одно упражнение. При усталости
+                        заверши блок раньше.
+                      </p>
+                    )}
+                  </aside>
+                )}
               {expanded && (
                 <ol>
-                  {exercises.map((ex) => (
-                    <li key={ex.name}>
+                  {exercises.map((ex, j) => (
+                    <li key={j}>
                       <ExerciseGuide {...ex} />
                     </li>
                   ))}

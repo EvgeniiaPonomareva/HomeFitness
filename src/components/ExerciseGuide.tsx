@@ -88,9 +88,11 @@ export const guides: Record<string, { photo: string; tip: string }> = {
 export default function ExerciseGuide({
   name,
   seconds,
+  hint,
 }: {
   name: string;
   seconds: number;
+  hint?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
@@ -104,8 +106,13 @@ export default function ExerciseGuide({
         onClick={() => dialog.current?.showModal()}
       >
         <img src={src} alt="" />
-        {name}
-        <small>{seconds} сек</small>
+        <span className={s.details}>
+          <span className={s.title}>
+            <span>{name}</span>
+            <small>{seconds} сек</small>
+          </span>
+          {hint && <span className={s.hint}>{hint}</span>}
+        </span>
         <ZoomIn size={17} />
       </button>
       <dialog
@@ -123,6 +130,7 @@ export default function ExerciseGuide({
           <h2 id={title}>{name}</h2>
           <img src={src} alt={name} />
           <p>{tip}</p>
+          {hint && <p>{hint}</p>}
         </article>
       </dialog>
     </>

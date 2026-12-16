@@ -6,7 +6,7 @@ import {
   type DailyWorkout,
 } from "../domain/workout";
 
-function connect() {
+export function connect() {
   return openDB("HomeFitness", 1, {
     upgrade(db) {
       db.createObjectStore("plans");

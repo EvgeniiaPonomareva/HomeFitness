@@ -5,13 +5,17 @@ export type Phase = {
   seconds: number;
   side: boolean;
 };
-export function sequence(list: Exercise[]): Phase[] {
+export function sequence(list: Exercise[], rest = 15): Phase[] {
   const phases: Phase[] = [];
   list.forEach((ex, index) => {
     phases.push({
       kind: index ? "rest" : "ready",
       index,
-      seconds: !index ? 5 : list[index - 1].stage === ex.stage ? 15 : 30,
+      seconds: !index
+        ? 5
+        : list[index - 1].stage === ex.stage
+          ? rest
+          : Math.max(30, rest),
       side: false,
     });
     phases.push({

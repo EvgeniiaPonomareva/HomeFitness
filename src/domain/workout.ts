@@ -9,6 +9,7 @@ export interface Exercise {
   name: string;
   stage: Stage;
   seconds: number;
+  hint?: string;
 }
 export interface DailyWorkout {
   date: string;
@@ -88,7 +89,11 @@ export function loadWorkout(date: string): DailyWorkout {
   return generate(date);
 }
 
-export function validPlan(value: unknown, date: string): value is DailyWorkout {
+export function validPlan(
+  value: unknown,
+  date: string,
+  session = false,
+): value is DailyWorkout {
   const saved = value as DailyWorkout | null;
   try {
     return (
@@ -97,13 +102,20 @@ export function validPlan(value: unknown, date: string): value is DailyWorkout {
       saved.blocks.every(
         (block, i) =>
           block.stage === stages[i] &&
-          block.exercises.length === 4 &&
+          (session
+            ? block.exercises.length > 0 && block.exercises.length <= 100
+            : block.exercises.length === 4) &&
           block.exercises.every((ex) =>
             catalog.some(
               (item) =>
                 item.name === ex.name &&
                 item.stage === block.stage &&
-                item.seconds === ex.seconds,
+                (ex.hint === undefined || typeof ex.hint === "string") &&
+                (session
+                  ? Number.isInteger(ex.seconds) &&
+                    ex.seconds > 0 &&
+                    ex.seconds <= 120
+                  : item.seconds === ex.seconds),
             ),
           ),
       )

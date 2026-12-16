@@ -14,7 +14,7 @@ export class SyncError extends Error {
     super("Plan service unavailable");
   }
 }
-async function post(body: object) {
+export async function post(body: object) {
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

@@ -2,7 +2,33 @@ button.row {
   width: 100%;
   text-align: left;
   padding: 9px 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+.details {
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--xs) var(--sm);
+}
+.hint {
+  display: block;
+  margin-top: var(--xs);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--muted);
+}
+@media (max-width: 360px) {
+  .title small:last-child {
+    margin-left: 0;
+  }
+  .title {
+    flex-direction: column;
+  }
 }
 .row img:first-child,
 .popup article > img {
