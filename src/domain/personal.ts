@@ -1,3 +1,4 @@
+import { nextWeight } from "./progress";
 import { additions, byName, equipment } from "./moves";
 import { choices, type Profile } from "./profile";
 import { catalog, stages, type DailyWorkout } from "./workout";
@@ -67,18 +68,25 @@ export function allowed(name: string, p: Profile) {
   return true;
 }
 
-function option(name: string, p: Profile) {
+function option(name: string, p: Profile, step: number) {
   const gear = byName.get(name)?.gear;
   const weight = (weights: number[]) =>
     String(Math.min(...weights)).replace(".", ",") + " кг";
   if (gear?.includes("db"))
     return (
       (name === "Удержание гантели сбоку" ? "Гантель " : "Гантели по ") +
-      weight(p.dumbbells)
+      weight([nextWeight(p.dumbbells, p.level === "Начальный" ? 0 : step)])
     );
   if (gear?.includes("ankle")) return "Утяжелители по " + weight(p.ankles);
   if (gear?.includes("band"))
-    return p.bands.includes("Лёгкое") ? "Лёгкая резинка" : "Средняя резинка";
+    return p.bands.includes("Лёгкое") &&
+      !(
+        step >= 4 &&
+        choices.level.indexOf(p.level) >= 2 &&
+        p.bands.includes("Среднее")
+      )
+      ? "Лёгкая резинка"
+      : "Средняя резинка";
   if (p.level === "Начальный") return;
   if (
     name === "Ягодичный мост" &&
@@ -86,7 +94,7 @@ function option(name: string, p: Profile) {
     p.bands.includes("Лёгкое")
   )
     return "Можно надеть лёгкую резинку выше колен.";
-  const kg = Math.min(...p.dumbbells);
+  const kg = nextWeight(p.dumbbells, step);
   if (name === "Приседания" && p.gear.includes("Гантели") && kg <= 2.5)
     return (
       "Можно держать гантель " + String(kg).replace(".", ",") + " кг у груди."
@@ -94,7 +102,7 @@ function option(name: string, p: Profile) {
 }
 
 // The synced daily draw fixes the order across devices and offline reloads.
-export function personalize(seed: DailyWorkout, p: Profile) {
+export function personalize(seed: DailyWorkout, p: Profile, step = 0) {
   const day = (new Date(seed.date + "T12:00").getDay() + 6) % 7;
   const days = choices.days.filter((d) => p.days.includes(d));
   const next = Array.from(
@@ -189,7 +197,7 @@ export function personalize(seed: DailyWorkout, p: Profile) {
       return {
         ...ex,
         seconds: Math.floor(work / count) + Number(j < work % count),
-        hint: option(ex.name, p),
+        hint: option(ex.name, p, step),
       };
     });
     if (i === 3 || i === 0)
