@@ -1,0 +1,17 @@
+:root {
+  --paper: #f6f7f2;
+  --ink: #163f36;
+  --muted: #586962;
+  --line: #e9ede7;
+  --lime: #dcfa89;
+  --surface: white;
+  --font: "Manrope Variable", sans-serif;
+  --xs: 4px;
+  --sm: 8px;
+  --md: 16px;
+  --lg: 24px;
+  --xl: 32px;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--font);
+}

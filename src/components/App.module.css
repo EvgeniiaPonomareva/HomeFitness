@@ -1,0 +1,164 @@
+.page {
+  max-width: 1024px;
+  margin: auto;
+  padding: 0 var(--md) var(--xl);
+}
+.page :is(header, time, button, h3, li),
+.hero div,
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--sm);
+}
+.page header {
+  padding: var(--lg) 0;
+  font-size: clamp(16px, 4vw, 23px);
+  font-weight: 850;
+  letter-spacing: -0.7px;
+}
+.page time {
+  margin-left: auto;
+  font-size: clamp(11px, 3vw, 15px);
+  letter-spacing: 0;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: right;
+}
+.page button {
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: inherit;
+  font-weight: 800;
+}
+.hero {
+  border-radius: 26px;
+  background:
+    linear-gradient(90deg, #163f36 0%, #163f36df 42%, transparent 100%),
+    url(/hills.svg) right center/auto 100% no-repeat var(--ink);
+  padding: var(--lg);
+  color: white;
+}
+.hero h1 {
+  font-size: clamp(25px, 6vw, 48px);
+  letter-spacing: -0.045em;
+  margin: 0 0 var(--sm);
+}
+.hero div {
+  font-weight: 600;
+  font-size: clamp(13px, 3vw, 16px);
+}
+.hero svg + svg {
+  margin-left: var(--sm);
+}
+.hero button {
+  margin-top: var(--xl);
+  padding: 14px 22px;
+  background: var(--lime);
+  color: var(--ink);
+  border-radius: 30px;
+  font-size: 15px;
+}
+.page button:hover {
+  filter: brightness(0.91);
+  text-decoration: underline;
+}
+.heading {
+  justify-content: space-between;
+  margin: var(--xl) 0 var(--md);
+}
+.heading h2 {
+  margin: 0;
+  font-size: clamp(18px, 4vw, 26px);
+  letter-spacing: -0.04em;
+}
+.heading button {
+  font-size: 13px;
+  padding: 8px 0;
+  gap: 3px;
+}
+.heading button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.grid {
+  display: grid;
+  gap: var(--md);
+}
+.grid section {
+  background: var(--surface);
+  padding: var(--md);
+  border: 1px solid var(--line);
+  border-radius: 21px;
+}
+.grid h3 {
+  margin: 0;
+  font-size: 19px;
+  gap: 12px;
+}
+.grid span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: #ffecd0;
+  color: #ad5b15;
+}
+.grid section:nth-child(2) span {
+  background: #e5f7bc;
+  color: #497516;
+}
+.grid section:nth-child(3) span {
+  background: #eae5ff;
+  color: #7053b1;
+}
+.grid section:nth-child(4) span {
+  background: #d9f2f7;
+  color: #28728a;
+}
+.grid ol {
+  padding: 0;
+  margin: 12px 0 0;
+  counter-reset: item;
+}
+.grid li {
+  border-top: 1px solid var(--line);
+  padding: 11px 0;
+  counter-increment: item;
+  font-size: 15px;
+  font-weight: 600;
+}
+.grid li:last-child {
+  padding-bottom: 2px;
+}
+.grid li:before {
+  content: counter(item, decimal-leading-zero);
+  font-size: 12px;
+  color: var(--muted);
+  width: 28px;
+}
+.grid small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@media (min-width: 740px) {
+  .page {
+    padding-inline: var(--xl);
+  }
+  .grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  .grid section {
+    padding: 20px var(--lg);
+  }
+  .hero {
+    padding: 38px 44px;
+    background-image:
+      linear-gradient(90deg, #163f36 32%, transparent 67%), url(/hills.svg);
+  }
+}

@@ -1,0 +1,106 @@
+export const stages = [
+  "Разминка",
+  "Зарядка",
+  "Силовой блок",
+  "Заминка",
+] as const;
+type Stage = (typeof stages)[number];
+export interface Exercise {
+  name: string;
+  stage: Stage;
+  seconds: number;
+}
+export interface DailyWorkout {
+  date: string;
+  blocks: { stage: Stage; exercises: Exercise[] }[];
+}
+
+function group(stage: Stage, seconds: number, names: string[]): Exercise[] {
+  return names.map((name) => ({ name, stage, seconds }));
+}
+export const catalog = [
+  ...group("Разминка", 45, [
+    "Круги плечами",
+    "Ходьба на месте",
+    "Вращения тазом",
+    "Повороты корпуса",
+    "Махи руками",
+  ]),
+  ...group("Зарядка", 60, [
+    "Шаги в сторону",
+    "Подъёмы коленей",
+    "Захлёсты голени",
+    "Шаги с хлопком",
+    "Приставной шаг",
+  ]),
+  ...group("Силовой блок", 60, [
+    "Приседания",
+    "Отжимания от стены",
+    "Ягодичный мост",
+    "Выпады назад",
+    "Подъёмы на носки",
+  ]),
+  ...group("Заминка", 45, [
+    "Растяжка плеч",
+    "Наклоны в стороны",
+    "Растяжка икр",
+    "Дыхание животом",
+    "Поза ребёнка",
+  ]),
+];
+
+export function generate(
+  date: string,
+  previous?: DailyWorkout,
+  random = Math.random,
+): DailyWorkout {
+  return {
+    date,
+    blocks: stages.map((stage, index) => {
+      const pool = catalog.filter((ex) => ex.stage === stage);
+      const exercises = Array.from(
+        { length: 4 },
+        () => pool.splice(Math.floor(random() * pool.length), 1)[0],
+      );
+      // Guarantee a change in composition even if the same four were drawn.
+      const old = previous?.blocks[index].exercises;
+      if (
+        old &&
+        exercises.every((ex) => old.some((item) => item.name === ex.name))
+      )
+        exercises[0] = pool[0];
+      return { stage, exercises };
+    }),
+  };
+}
+export function duration(exercises: Exercise[]) {
+  return exercises.reduce((sum, ex) => sum + ex.seconds, 0) / 60;
+}
+export function loadWorkout(date: string): DailyWorkout {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem("workout") ?? "null",
+    ) as DailyWorkout | null;
+    if (
+      saved?.date === date &&
+      saved.blocks.length === 4 &&
+      saved.blocks.every(
+        (block, i) =>
+          block.stage === stages[i] &&
+          block.exercises.length === 4 &&
+          block.exercises.every((ex) =>
+            catalog.some(
+              (item) =>
+                item.name === ex.name &&
+                item.stage === block.stage &&
+                item.seconds === ex.seconds,
+            ),
+          ),
+      )
+    )
+      return saved;
+  } catch {
+    /* Storage may be disabled or damaged. */
+  }
+  return generate(date);
+}
