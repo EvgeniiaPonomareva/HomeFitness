@@ -223,3 +223,21 @@
   display: block;
   margin-bottom: var(--xs);
 }
+.calendar {
+  display: flex;
+  align-items: center;
+  gap: var(--sm);
+  color: var(--ink);
+  font-weight: 750;
+  font-size: 15px;
+  text-decoration: none;
+  padding: 12px var(--md);
+  margin-bottom: var(--md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.calendar svg:last-child {
+  margin-left: auto;
+  transform: rotate(-90deg);
+}

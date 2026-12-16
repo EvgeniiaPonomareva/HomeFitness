@@ -101,9 +101,8 @@ function option(name: string, p: Profile, step: number) {
     );
 }
 
-// The synced daily draw fixes the order across devices and offline reloads.
-export function personalize(seed: DailyWorkout, p: Profile, step = 0) {
-  const day = (new Date(seed.date + "T12:00").getDay() + 6) % 7;
+export function schedule(date: string, p: Profile) {
+  const day = (new Date(date + "T12:00").getDay() + 6) % 7;
   const days = choices.days.filter((d) => p.days.includes(d));
   const next = Array.from(
     { length: 7 },
@@ -112,7 +111,7 @@ export function personalize(seed: DailyWorkout, p: Profile, step = 0) {
   const slot = days.indexOf(next);
   // Count whole weeks from a Monday using UTC to avoid daylight saving shifts.
   const week =
-    Math.floor((Date.parse(seed.date) - Date.UTC(1970, 0, 5)) / 604800000) +
+    Math.floor((Date.parse(date) - Date.UTC(1970, 0, 5)) / 604800000) +
     Number(choices.days.indexOf(next) < day);
   const rotation = week * days.length + slot;
   const targets = p.focus.length
@@ -120,6 +119,11 @@ export function personalize(seed: DailyWorkout, p: Profile, step = 0) {
     : days.length >= 4
       ? split[slot % 5]
       : [];
+  return { next, targets, restDay: next !== choices.days[day] };
+}
+// The synced daily draw fixes the order across devices and offline reloads.
+export function personalize(seed: DailyWorkout, p: Profile, step = 0) {
+  const { next, targets, restDay } = schedule(seed.date, p);
   const budgets = [10, 20, 20, 10].map((n) => n * p.minutes);
   const level = choices.level.indexOf(p.level);
   const blocks = stages.map((stage, i) => {
@@ -213,7 +217,7 @@ export function personalize(seed: DailyWorkout, p: Profile, step = 0) {
   return {
     plan: { date: seed.date, blocks },
     next,
-    restDay: next !== choices.days[day],
+    restDay,
     missed,
     targets,
     names,

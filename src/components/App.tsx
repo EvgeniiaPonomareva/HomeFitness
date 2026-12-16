@@ -1,3 +1,5 @@
+import Calendar from "./Calendar";
+import type { useCalendar } from "../data/calendar";
 import { loadStep, prescribe, type Ratings } from "../domain/progress";
 import { personalize } from "../domain/personal";
 import Profile from "./Profile";
@@ -90,10 +92,11 @@ export default function App() {
     );
   return (
     <Player account={account} key={owner} owner={owner}>
-      {(launch, ratings, feedbackMessage) => (
+      {(launch, ratings, feedbackMessage, calendar) => (
         <Today
           key={date}
           ratings={ratings}
+          calendar={calendar}
           feedbackMessage={feedbackMessage}
           account={account}
           leave={() => {
@@ -108,6 +111,7 @@ export default function App() {
   );
 }
 function Today({
+  calendar,
   ratings,
   feedbackMessage,
   account,
@@ -115,6 +119,7 @@ function Today({
   date,
   launch,
 }: {
+  calendar: ReturnType<typeof useCalendar>;
   ratings: Ratings;
   feedbackMessage: string;
   launch: (plan: DailyWorkout, rest?: number, sound?: boolean) => void;
@@ -131,24 +136,36 @@ function Today({
     regenerate,
   } = usePlan(account, date);
   const profile = useProfile(account);
-  const [open, setOpen] = useState(location.hash === "#profile");
+  const [route, setRoute] = useState(location.hash);
   useEffect(() => {
-    const route = () => setOpen(location.hash === "#profile");
-    window.addEventListener("hashchange", route);
-    return () => window.removeEventListener("hashchange", route);
+    const change = () => {
+      setRoute(location.hash);
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
   }, []);
-  if (open) {
-    if (!profile.ready || profile.busy) return <p>Загрузка профиля…</p>;
+  function back() {
+    history.replaceState(null, "", location.pathname);
+    setRoute("");
+    window.scrollTo(0, 0);
+  }
+  if (route === "#calendar") {
+    if (!profile.ready || profile.busy) return <p>Загрузка календаря…</p>;
     return (
-      <Profile
-        {...profile}
-        guest={!account}
-        back={() => {
-          history.replaceState(null, "", location.pathname);
-          setOpen(false);
-        }}
+      <Calendar
+        today={date}
+        ratings={ratings}
+        results={calendar.results}
+        profile={profile.settings}
+        message={calendar.message}
+        back={back}
       />
     );
+  }
+  if (route === "#profile") {
+    if (!profile.ready || profile.busy) return <p>Загрузка профиля…</p>;
+    return <Profile {...profile} guest={!account} back={back} />;
   }
   if (!seed || !profile.ready || profile.busy)
     return <p>Загрузка тренировки…</p>;
@@ -185,6 +202,10 @@ function Today({
       {feedbackMessage && <p className={s.note}>{feedbackMessage}</p>}
       {profile.message && <p role="status">{profile.message}</p>}
       {failed && <p role="status">Не удалось сохранить план на устройстве.</p>}
+      <a href="#calendar" className={s.calendar}>
+        <CalendarDays size={19} />
+        Календарь тренировок <ChevronDown size={16} />
+      </a>
       <section className={s.hero}>
         <time dateTime={plan.date}>
           <CalendarDays size={16} />
