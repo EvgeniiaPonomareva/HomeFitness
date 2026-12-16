@@ -81,7 +81,17 @@ export function loadWorkout(date: string): DailyWorkout {
     const saved = JSON.parse(
       localStorage.getItem("workout") ?? "null",
     ) as DailyWorkout | null;
-    if (
+    if (validPlan(saved, date)) return saved;
+  } catch {
+    /* Storage may be disabled or damaged. */
+  }
+  return generate(date);
+}
+
+export function validPlan(value: unknown, date: string): value is DailyWorkout {
+  const saved = value as DailyWorkout | null;
+  try {
+    return (
       saved?.date === date &&
       saved.blocks.length === 4 &&
       saved.blocks.every(
@@ -97,10 +107,8 @@ export function loadWorkout(date: string): DailyWorkout {
             ),
           ),
       )
-    )
-      return saved;
+    );
   } catch {
-    /* Storage may be disabled or damaged. */
+    return false;
   }
-  return generate(date);
 }

@@ -1,0 +1,18 @@
+name: Новая возможность
+description: Предложить изменение в HomeFitness
+title: "[Задача] "
+body:
+  - type: markdown
+    attributes:
+      value: Задачи публичны. Не указывайте личные данные, пароли и ключи.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Что хочется изменить и зачем
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Как проверить результат
+      placeholder: Что должно произойти при использовании функции?

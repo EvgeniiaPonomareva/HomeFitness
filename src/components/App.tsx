@@ -1,3 +1,6 @@
+import Account from "./Account";
+import { cloud } from "../data/cloud";
+import { readPlan, writePlan } from "../data/plans";
 import ExerciseGuide from "./ExerciseGuide";
 import { useEffect, useState } from "react";
 import {
@@ -11,33 +14,51 @@ import {
   CalendarDays,
   ChevronDown,
 } from "lucide-react";
-import { catalog, duration, generate, loadWorkout } from "../domain/workout";
+import { duration, generate, type DailyWorkout } from "../domain/workout";
 import s from "./App.module.css";
 
 const icons = [Sun, Zap, Dumbbell, Wind];
 const today = () => new Date().toLocaleDateString("sv-SE");
 
 export default function App() {
-  const [plan, setPlan] = useState(() => loadWorkout(today()));
-  const [expanded, setExpanded] = useState(true);
+  const [owner, setOwner] = useState(cloud ? "" : "guest");
+  const [date, setDate] = useState(today);
   useEffect(() => {
-    try {
-      localStorage.setItem("catalog", JSON.stringify(catalog));
-      localStorage.setItem("workout", JSON.stringify(plan));
-    } catch {
-      /* Continue in memory when storage is unavailable. */
-    }
-    const refresh = () => {
-      const date = today();
-      if (date !== plan.date) setPlan(loadWorkout(date));
-    };
+    const listener = cloud?.auth.onAuthStateChange((_, session) =>
+      setOwner(session?.user.id ?? "guest"),
+    );
+    const refresh = () => setDate(today());
     const interval = setInterval(refresh, 30000);
     window.addEventListener("focus", refresh);
     return () => {
+      listener?.data.subscription.unsubscribe();
       clearInterval(interval);
       window.removeEventListener("focus", refresh);
     };
-  }, [plan]);
+  }, []);
+  return owner ? (
+    <Today key={owner + date} owner={owner} date={date} />
+  ) : (
+    <p>Загрузка…</p>
+  );
+}
+function Today({ owner, date }: { owner: string; date: string }) {
+  const [plan, setPlan] = useState<DailyWorkout>();
+  const [expanded, setExpanded] = useState(true);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void readPlan(owner, date).then((p) => {
+      if (active) setPlan(p);
+    });
+    return () => {
+      active = false;
+    };
+  }, [owner, date]);
+  useEffect(() => {
+    if (plan) void writePlan(owner, plan).then((ok) => setFailed(!ok));
+  }, [owner, plan]);
+  if (!plan) return <p>Загрузка тренировки…</p>;
   const all = plan.blocks.flatMap((b) => b.exercises);
   return (
     <main className={s.page}>
@@ -53,6 +74,8 @@ export default function App() {
           })}
         </time>
       </header>
+      <Account owner={owner} plan={plan} replace={setPlan} />
+      {failed && <p role="status">Не удалось сохранить план на устройстве.</p>}
       <section className={s.hero}>
         <h1>Тренировка дня</h1>
         <div>
@@ -60,7 +83,7 @@ export default function App() {
           {duration(all)} мин <Layers size={19} />
           {all.length} упражнений
         </div>
-        <button onClick={() => setPlan(generate(today(), plan))}>
+        <button onClick={() => setPlan(generate(date, plan))}>
           <Shuffle size={19} />
           Новая тренировка
         </button>
