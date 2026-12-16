@@ -45,3 +45,31 @@ export async function writePlan(owner: string, plan: DailyWorkout) {
   }
   return true;
 }
+
+export type Snapshot = {
+  plan: DailyWorkout;
+  revision?: string;
+  dirty: boolean;
+};
+export async function snapshot(owner: string, date: string): Promise<Snapshot> {
+  try {
+    const db = await connect();
+    try {
+      const cached = await db.get("plans", "sync:" + owner);
+      if (validPlan(cached?.plan, date)) return cached;
+    } finally {
+      db.close();
+    }
+  } catch {
+    /* Use the legacy plan when available. */
+  }
+  return { plan: await readPlan(owner, date), dirty: false };
+}
+export async function cache(owner: string, value: Snapshot) {
+  const db = await connect();
+  try {
+    await db.put("plans", value, "sync:" + owner);
+  } finally {
+    db.close();
+  }
+}

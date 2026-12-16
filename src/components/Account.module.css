@@ -1,21 +1,109 @@
-.account {
-  margin-bottom: var(--md);
-  font-size: 14px;
+.page {
+  max-width: 440px;
+  margin: auto;
+  padding: var(--md);
+  min-height: 100svh;
+  box-sizing: border-box;
 }
-.account summary {
+.page button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   cursor: pointer;
-  font-weight: 700;
-}
-.account fieldset {
+  background: none;
   border: 0;
-  padding: 0;
-  min-width: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  min-height: 48px;
 }
-.account input,
-.account button {
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+.page button:focus-visible {
+  outline: 3px solid #19755b;
+  outline-offset: 3px;
+}
+.page .back {
+  font-size: 14px;
+  margin-bottom: var(--md);
+}
+.card {
   background: white;
-  margin: 6px 0;
+  border-radius: 26px;
+  box-shadow: 0 12px 46px #163f3610;
+  overflow: hidden;
+  text-align: center;
+}
+.banner {
+  height: clamp(105px, 19svh, 172px);
+  background: url(/hills.svg) right center/cover;
+  display: grid;
+  place-items: end center;
+}
+.banner img {
+  transform: translateY(50%);
+  border: 5px solid white;
+  border-radius: 22px;
+  background: white;
+}
+.content {
+  padding: 42px clamp(16px, 5vw, 32px) 24px;
+}
+.content h1 {
+  font-size: clamp(21px, 6vw, 28px);
+  margin: 0;
+  letter-spacing: -0.04em;
+}
+.content p,
+.content small,
+.content footer {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.content p {
+  font-size: 15px;
+  margin: 10px 0 22px;
+}
+.content .google {
+  width: 100%;
+  border: 1px solid #747775;
+  border-radius: 32px;
+  color: #1f1f1f;
+}
+.content .google:hover {
+  background: #f7f9fc;
+}
+.content .google:disabled {
+  opacity: 0.65;
+}
+.content .guest {
+  margin: 12px auto 0;
+  font-size: 15px;
+}
+.content small {
+  display: block;
+  font-size: 13px;
+  margin: 0 auto;
+  max-width: 250px;
+}
+.content footer {
+  display: flex;
+  text-align: left;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  margin-top: 22px;
+  padding-top: 18px;
+  font-size: 13px;
+}
+.content footer svg {
+  flex: none;
+}
+.content p.error {
+  color: #95341d;
+  font-size: 14px;
+  margin: 12px 0;
+}
+@media (min-height: 800px) {
+  .page {
+    padding-top: 7svh;
+  }
 }
