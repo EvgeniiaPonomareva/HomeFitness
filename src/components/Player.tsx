@@ -319,7 +319,9 @@ export default function Player({
               {running ? "Пауза" : "Продолжить"}
             </button>
             <button
-              aria-label={work ? "Следующее упражнение" : "Пропустить ожидание"}
+              aria-label={
+                work ? "Пропустить упражнение" : "Пропустить ожидание"
+              }
               onClick={() => act("next")}
             >
               <SkipForward />

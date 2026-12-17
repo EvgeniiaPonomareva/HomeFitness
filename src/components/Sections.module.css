@@ -114,3 +114,23 @@
   color: var(--ink);
   font-weight: 750;
 }
+.actions {
+  display: flex;
+  gap: var(--sm);
+  padding-bottom: var(--md);
+}
+.actions button {
+  flex: 1;
+  background: var(--paper);
+  border-radius: 14px;
+  justify-content: center;
+  font-size: 13px;
+}
+.actions button:last-child {
+  background: var(--lime);
+}
+.picker {
+  display: grid;
+  gap: var(--sm);
+  padding: var(--sm) 0;
+}

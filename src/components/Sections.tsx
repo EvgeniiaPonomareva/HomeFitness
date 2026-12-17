@@ -2,7 +2,7 @@ import { Collection } from "./Rewards";
 import type { Rewards } from "../domain/rewards";
 import { useState } from "react";
 import { choices } from "../domain/profile";
-import { stages } from "../domain/workout";
+import { catalog, stages, type Exercise } from "../domain/workout";
 import { equipmentLabel } from "../domain/personal";
 import { activity, searchExercises } from "../domain/sections";
 import { clock } from "../domain/timer";
@@ -10,7 +10,20 @@ import type { Results } from "../domain/calendar";
 import { loadStep, type Ratings } from "../domain/progress";
 import ExerciseGuide from "./ExerciseGuide";
 import s from "./Sections.module.css";
-export function Exercises() {
+export function Exercises({
+  run,
+  add,
+  open,
+}: {
+  run?: (id: number) => void;
+  add: (ex: Exercise, index: number, draft: boolean) => boolean;
+  open: (draft: boolean) => void;
+}) {
+  const [picked, pick] = useState<Exercise>();
+  const [draft, setDraft] = useState(false);
+  const [block, choose] = useState(0);
+  const [message, notify] = useState("");
+  const blocks = stages.filter((x) => x !== "Зарядка");
   const [query, search] = useState("");
   const [stage, setStage] = useState("");
   const [gear, setGear] = useState("");
@@ -83,6 +96,79 @@ export function Exercises() {
                 name={ex.name}
                 equipment={equipmentLabel(ex.name)}
               />
+              <div className={s.actions}>
+                <button
+                  onClick={() => {
+                    pick(ex);
+                    choose(
+                      Math.max(
+                        0,
+                        blocks.findIndex((x) => x === ex.stage),
+                      ),
+                    );
+                    notify("");
+                  }}
+                >
+                  Добавить в тренировку
+                </button>
+                <button
+                  disabled={!run}
+                  onClick={() => run?.(catalog.indexOf(ex))}
+                >
+                  Выполнить сейчас
+                </button>
+              </div>
+              {picked === ex && (
+                <div className={s.picker}>
+                  {message ? (
+                    <>
+                      <span role="status">{message}</span>
+                      <button onClick={() => open(draft)}>
+                        Открыть тренировку →
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <select
+                        aria-label="Тренировка"
+                        value={Number(draft)}
+                        onChange={(e) => setDraft(e.target.value === "1")}
+                      >
+                        <option value="0">Сегодня</option>
+                        <option value="1">Своя тренировка</option>
+                      </select>
+                      <select
+                        aria-label="Куда добавить"
+                        value={block}
+                        onChange={(e) => choose(Number(e.target.value))}
+                      >
+                        {blocks.map((x, i) => (
+                          <option key={x} value={i}>
+                            {x}
+                          </option>
+                        ))}
+                      </select>
+                      <div className={s.actions}>
+                        <button onClick={() => pick(undefined)}>Отмена</button>
+                        <button
+                          onClick={() => {
+                            if (add(ex, block, draft))
+                              notify(
+                                "Добавлено · " +
+                                  (draft ? "Своя тренировка" : "Сегодня") +
+                                  " · " +
+                                  blocks[block],
+                              );
+                            else window.alert("В блоке уже 100 упражнений");
+                          }}
+                        >
+                          Добавить
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
             </li>
           ))}
         </ul>

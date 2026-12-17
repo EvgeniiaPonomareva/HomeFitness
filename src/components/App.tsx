@@ -1,3 +1,7 @@
+import Order from "./Order";
+import { useEdits } from "../data/edits";
+import { append, type Draft } from "../domain/edit";
+import type { Exercise } from "../domain/workout";
 import Quick from "./Quick";
 import { rewards } from "../domain/rewards";
 import { Dashboard } from "./Rewards";
@@ -137,6 +141,13 @@ function Today({
   leave: () => void;
   date: string;
 }) {
+  const edits = useEdits(account?.owner ?? "guest", date);
+  const [undo, remember] = useState<DailyWorkout>();
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => remember(undefined), 8000);
+    return () => clearTimeout(timer);
+  }, [undo]);
   const [expanded, setExpanded] = useState(false);
   const {
     plan: seed,
@@ -211,7 +222,6 @@ function Today({
     </div>
   );
   function content() {
-    if (route === "#exercises") return <Exercises />;
     if (route === "#progress")
       return (
         <Progress
@@ -261,12 +271,77 @@ function Today({
         />
       );
     }
-    if (!seed || !profile.ready || profile.busy)
+    if (!edits.value || !seed || !profile.ready || profile.busy)
       return <p>Загрузка тренировки…</p>;
-    const solo = profile.settings?.soloId != null;
+    const solo = profile.settings?.soloId != null && !edits.value.daily;
     const step = loadStep(ratings, date);
     const custom = personalize(seed, profile.settings ?? undefined, step);
-    const plan: DailyWorkout = prescribe(custom.plan, step);
+    const value = edits.value;
+    const plan = value.daily ?? prescribe(custom.plan, step);
+    const draft = value.draft ?? { blocks: plan.blocks, selected: [] };
+    const saveDraft = (draft: Draft) => edits.save({ ...value, draft });
+    const quick = {
+      plan,
+      profile: profile.settings ?? undefined,
+      launch,
+      account,
+      calendar,
+      draft,
+      saveDraft,
+    };
+    function add(ex: Exercise, index: number, own: boolean) {
+      const base = own
+        ? (value.draft?.blocks ??
+          plan.blocks.map((b) => ({ ...b, exercises: [] })))
+        : plan.blocks;
+      if (base[index].exercises.length >= 100) return false;
+      const next = append({ ...plan, blocks: base }, index, ex, step);
+      if (own)
+        saveDraft({
+          blocks: next.blocks,
+          selected: base.map((_, i) => i === index || !!draft.selected[i]),
+        });
+      else {
+        remember(undefined);
+        edits.save({ ...value, daily: next });
+        setExpanded(true);
+      }
+      return true;
+    }
+    if (route === "#exercises")
+      return (
+        <>
+          {" "}
+          {edits.failed && (
+            <p role="alert">Изменения не сохранены на устройстве</p>
+          )}
+          <Quick
+            {...quick}
+            library={(run) => (
+              <Exercises
+                run={run}
+                add={add}
+                open={(own) => {
+                  setExpanded(true);
+                  location.hash = own ? "#builder" : "#today";
+                }}
+              />
+            )}
+          />
+        </>
+      );
+    function update(index: number, exercises: Exercise[], remove = false) {
+      remember(remove ? plan : undefined);
+      edits.save({
+        ...value,
+        daily: {
+          ...plan,
+          blocks: plan.blocks.map((b, i) =>
+            i === index ? { ...b, exercises } : b,
+          ),
+        },
+      });
+    }
     const all = plan.blocks.flatMap((b) => b.exercises);
     return (
       <main className={s.page}>
@@ -276,7 +351,7 @@ function Today({
         </header>
         {account && (
           <div role="status" className={s.note}>
-            {status}
+            {value.daily ? "Изменения плана на этом устройстве" : status}
           </div>
         )}
         {reminderError && (
@@ -286,7 +361,7 @@ function Today({
         )}
         {feedbackMessage && <p className={s.note}>{feedbackMessage}</p>}
         {profile.message && <p role="status">{profile.message}</p>}
-        {failed && (
+        {(failed || edits.failed) && (
           <p role="status">Не удалось сохранить план на устройстве.</p>
         )}
         {!solo && (
@@ -312,27 +387,55 @@ function Today({
               {all.length} интервалов
             </div>
             <button
+              disabled={!all.length}
               onClick={() =>
-                launch(plan, profile.settings?.rest, profile.settings?.sound)
+                launch(
+                  {
+                    ...plan,
+                    blocks: plan.blocks.filter((b) => b.exercises.length),
+                  },
+                  profile.settings?.rest,
+                  profile.settings?.sound,
+                )
               }
             >
               <Play size={19} />
               Начать тренировку
             </button>
-            <button className={s.shuffle} disabled={busy} onClick={regenerate}>
+            <button
+              className={s.shuffle}
+              disabled={busy}
+              onClick={() => {
+                remember(undefined);
+                edits.save({ draft: value.draft });
+                regenerate();
+              }}
+            >
               <Shuffle size={19} />
               Новая тренировка
             </button>
           </section>
         )}
         <Quick
-          restDay={custom?.restDay}
-          plan={plan}
-          profile={profile.settings ?? undefined}
-          launch={launch}
-          account={account}
-          calendar={calendar}
+          {...quick}
+          showBuilder={route === "#builder"}
+          restDay={custom.restDay}
         />
+        {!solo && (
+          <div className={s.editBar}>
+            <a href="#exercises">+ Добавить упражнение</a>
+            {undo && (
+              <button
+                onClick={() => {
+                  edits.save({ ...value, daily: undo });
+                  remember(undefined);
+                }}
+              >
+                Отменить удаление
+              </button>
+            )}
+          </div>
+        )}
         <Dashboard data={game} today={date} />
         {!solo && (
           <>
@@ -364,10 +467,17 @@ function Today({
                         {stage}
                         <small>
                           {i === 1 ? "≈ " : ""}
-                          {clock(custom.budgets[i])}
+                          {clock(
+                            value.daily
+                              ? remaining(
+                                  sequence(exercises, profile.settings?.rest),
+                                  start(0),
+                                )
+                              : custom.budgets[i],
+                          )}
                         </small>
                       </h3>
-                      {i === 1 && custom && (
+                      {i === 1 && !value.daily && custom && (
                         <aside className={s.focus}>
                           <strong>
                             {custom.missed.length
@@ -395,9 +505,9 @@ function Today({
                         </p>
                       )}
                       {expanded && (
-                        <ol>
+                        <ol data-order>
                           {exercises.map((ex, j) => (
-                            <li key={j}>
+                            <li data-row key={j}>
                               <ExerciseGuide
                                 {...ex}
                                 equipment={equipmentLabel(
@@ -405,6 +515,18 @@ function Today({
                                   profile.settings,
                                   step,
                                 )}
+                              />
+                              <Order
+                                list={exercises}
+                                index={j}
+                                update={(list) => update(i, list)}
+                                remove={() =>
+                                  update(
+                                    i,
+                                    exercises.filter((_, k) => k !== j),
+                                    true,
+                                  )
+                                }
                               />
                             </li>
                           ))}

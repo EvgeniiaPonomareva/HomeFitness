@@ -194,3 +194,36 @@
 .shell :is(button, input, select, a) {
   scroll-margin-bottom: calc(90px + env(safe-area-inset-bottom));
 }
+.page .grid li {
+  display: block;
+}
+.editBar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sm);
+  margin: var(--md) 0;
+}
+.editBar a,
+.editBar button {
+  color: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  padding: var(--sm);
+}
+.hero button:disabled {
+  opacity: 0.5;
+}
+
+.editBar button {
+  position: fixed;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--lime);
+  border-radius: 16px;
+  padding: 14px var(--md);
+  white-space: nowrap;
+  z-index: 5;
+}
