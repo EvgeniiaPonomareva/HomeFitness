@@ -1,3 +1,6 @@
+import { Library } from "./Builder";
+import { catalog } from "../domain/workout";
+import { allowed } from "../domain/personal";
 import { useState, useEffect } from "react";
 import { ArrowLeft, Check, Pencil } from "lucide-react";
 import {
@@ -100,7 +103,68 @@ export default function Profile({
   guest: boolean;
 }) {
   const [p, set] = useState(settings ?? initial);
+  const [solo, mode] = useState(settings?.soloId != null);
+  const [changing, change] = useState(false);
+  const selected = p.soloId == null ? undefined : catalog[p.soloId];
+  const available = selected && allowed(selected.name, p);
+  const format = (
+    <fieldset>
+      <legend>Формат тренировок</legend>
+      <div className={s.options}>
+        <button
+          aria-pressed={!solo}
+          onClick={() => {
+            mode(false);
+            warn("");
+          }}
+        >
+          Полная тренировка
+        </button>
+        <button
+          aria-pressed={solo}
+          onClick={() => {
+            mode(true);
+            warn("");
+          }}
+        >
+          Одно упражнение
+        </button>
+      </div>
+      {solo && (
+        <p>
+          На главной будет только выбранное упражнение. Подходы, повторения и
+          отдых можно менять перед стартом.
+        </p>
+      )}
+    </fieldset>
+  );
+  const exercise = solo && (
+    <fieldset>
+      <legend>Моё упражнение</legend>
+      {available && !changing ? (
+        <button className={s.row} onClick={() => change(true)}>
+          {selected.name}
+          <Pencil size={17} />
+        </button>
+      ) : (
+        <>
+          {selected && !available && (
+            <p>Упражнение не подходит под текущие настройки. Выбери другое.</p>
+          )}
+          <Library
+            profile={p}
+            pick={(ex) => {
+              patch({ soloId: catalog.indexOf(ex) });
+              change(false);
+            }}
+          />
+        </>
+      )}
+    </fieldset>
+  );
   const [step, go] = useState(settings ? 6 : 0);
+  const visibleSteps = steps.filter((_, i) => !solo || i !== 2);
+  const position = visibleSteps.indexOf(steps[step]) + 1;
   const [editing, edit] = useState(false);
   const [error, warn] = useState("");
   const [saving, pending] = useState(false);
@@ -162,13 +226,17 @@ export default function Profile({
     [p.rest + " сек", p.sound ? "Со звуком" : "Без звука"],
   ];
   async function next() {
+    if (solo && (step === 5 || step === 6) && (!available || changing)) {
+      warn("Выбери одно упражнение из списка.");
+      return;
+    }
     const issue = problem(p, step);
     if (issue) {
       warn(issue);
       return;
     }
     if (step < 6) {
-      go(editing ? 6 : step + 1);
+      go(editing ? 6 : solo && step === 1 ? 3 : step + 1);
       edit(false);
       return;
     }
@@ -178,7 +246,7 @@ export default function Profile({
     }
     pending(true);
     try {
-      await save(p);
+      await save({ ...p, soloId: solo ? p.soloId : null });
       back();
     } catch {
       warn("Не удалось сохранить профиль. Проверь доступ к хранилищу.");
@@ -201,14 +269,25 @@ export default function Profile({
         )}
       </header>
       {step < 6 && (
-        <div aria-label={"Шаг " + (step + 1) + " из 6"} className={s.track}>
-          {steps.map((x, i) => (
-            <i key={x} className={i <= step ? s.on : ""} />
+        <div
+          aria-label={"Шаг " + position + " из " + visibleSteps.length}
+          className={s.track}
+        >
+          {visibleSteps.map((x, i) => (
+            <i key={x} className={i < position ? s.on : ""} />
           ))}
         </div>
       )}
-      {step < 6 && <small>Шаг {step + 1} из 6</small>}
-      <h1>{steps[step] ?? "Мой профиль"}</h1>
+      {step < 6 && (
+        <small>
+          Шаг {position} из {visibleSteps.length}
+        </small>
+      )}
+      <h1>
+        {solo && step === 5
+          ? "Упражнение и звук"
+          : (steps[step] ?? "Мой профиль")}
+      </h1>
       <p>
         {
           [
@@ -224,6 +303,8 @@ export default function Profile({
           ][step]
         }
       </p>
+      {(step === 0 || step === 6) && format}
+      {(step === 5 || step === 6) && exercise}
       {step === 6 &&
         (reminders ?? (
           <p>После сохранения профиля здесь можно включить напоминания.</p>
@@ -267,7 +348,7 @@ export default function Profile({
         {step === 1 && (
           <>
             {pick("days", "Дни недели")}
-            <fieldset>
+            <fieldset hidden={solo}>
               <legend>Длительность с отдыхом</legend>
               <div className={s.options}>
                 {[10, 15, 20, 25, 30, 45, 60].map((minutes) => (
@@ -318,7 +399,7 @@ export default function Profile({
         {step === 4 && pick("limits", "Предпочтения", "Без ограничений")}
         {step === 5 && (
           <>
-            <fieldset>
+            <fieldset hidden={solo}>
               <legend>Между упражнениями</legend>
               <div className={s.options}>
                 {rests.map((rest) => (
@@ -342,30 +423,37 @@ export default function Profile({
           </>
         )}
         {step === 6 &&
-          steps.map((title, i) => (
-            <button
-              className={s.row}
-              key={title}
-              aria-label={"Изменить · " + title}
-              onClick={() => {
-                edit(true);
-                go(i);
-              }}
-            >
-              <span>
-                {title}
-                <small>{details[i].join(" · ")}</small>
-              </span>
-              <Pencil size={17} />
-            </button>
-          ))}
+          steps.map((title, i) =>
+            solo && i === 2 ? null : (
+              <button
+                className={s.row}
+                key={title}
+                aria-label={"Изменить · " + title}
+                onClick={() => {
+                  edit(true);
+                  go(i);
+                }}
+              >
+                <span>
+                  {solo && i === 5 ? "Звук" : title}
+                  <small>
+                    {(solo && (i === 1 || i === 5)
+                      ? details[i].slice(1)
+                      : details[i]
+                    ).join(" · ")}
+                  </small>
+                </span>
+                <Pencil size={17} />
+              </button>
+            ),
+          )}
       </section>
       {error && <p role="alert">{error}</p>}
       <footer>
         {step < 6 && (step > 0 || editing) && (
           <button
             onClick={() => {
-              go(editing ? 6 : step - 1);
+              go(editing ? 6 : solo && step === 3 ? 1 : step - 1);
               edit(false);
             }}
           >

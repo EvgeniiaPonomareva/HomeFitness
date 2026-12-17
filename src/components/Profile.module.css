@@ -166,3 +166,13 @@
   border-radius: 22px;
   background: var(--lime);
 }
+.page input[type="search"],
+.page fieldset button:has(img) {
+  width: 100%;
+}
+.page fieldset {
+  min-width: 0;
+}
+.page fieldset[hidden] {
+  display: none;
+}

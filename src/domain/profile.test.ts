@@ -37,3 +37,9 @@ it("использует отдых профиля", () => {
   expect(phases[2].seconds).toBe(20);
   expect(phases[8].seconds).toBe(30);
 });
+it("accepts legacy and solo profiles but rejects unknown exercise IDs", () => {
+  for (const soloId of [null, 0, 80, 84])
+    expect(validProfile({ ...profile, soloId })).toBe(true);
+  for (const soloId of [-1, 85, 0.5, "80", undefined])
+    expect(validProfile({ ...profile, soloId })).toBe(false);
+});

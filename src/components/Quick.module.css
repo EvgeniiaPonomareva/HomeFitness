@@ -91,3 +91,22 @@
   display: block;
   font-size: 48px;
 }
+.solo {
+  background: var(--surface);
+  padding: var(--lg);
+  border-radius: 24px;
+  text-align: center;
+}
+.solo h1 {
+  font-size: 24px;
+  margin: 6px 0;
+}
+.solo a {
+  color: var(--ink);
+  display: inline-block;
+  margin-top: 16px;
+  font-size: 14px;
+}
+.solo button:disabled {
+  opacity: 0.5;
+}
