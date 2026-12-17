@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import { generate, validPlan } from "./workout";
 import { initial, choices, rests } from "./profile";
-import { allowed, personalize } from "./personal";
+import { allowed, personalize, equipmentLabel } from "./personal";
 import { sequence } from "./timer";
 const seed = generate("2026-12-14");
 const p = {
@@ -139,4 +139,20 @@ it("covers the weekday split and alternates exercises between sets", () => {
     const list = day.plan.blocks[2].exercises;
     expect(list.every((e, i) => e.name !== list[i - 1]?.name)).toBe(true);
   });
+});
+it("показывает в списке только инвентарь", () => {
+  expect(equipmentLabel("Птица-собака", equipped)).toBe("Коврик");
+  expect(equipmentLabel("Удержание гантели сбоку", equipped)).toBe(
+    "Гантель 1 кг",
+  );
+  expect(equipmentLabel("Румынская тяга", equipped)).toBe("Гантели по 1 кг");
+  expect(equipmentLabel("Жим гантелей лёжа", equipped)).toBe(
+    "Коврик · Гантели по 1 кг",
+  );
+  expect(equipmentLabel("Мост на фитболе", equipped)).toBe("Коврик · Фитбол");
+  expect(equipmentLabel("Разведение резинки", equipped)).toBe("Лёгкая резинка");
+  expect(equipmentLabel("Приседания")).toBe("");
+  expect(equipmentLabel("Приседания", equipped)).toBe(
+    "Гантель 1 кг (по желанию)",
+  );
 });

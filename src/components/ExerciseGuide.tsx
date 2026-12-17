@@ -93,10 +93,12 @@ export default function ExerciseGuide({
   name,
   seconds,
   hint,
+  equipment,
 }: {
   name: string;
   seconds: number;
   hint?: string;
+  equipment: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
@@ -115,7 +117,7 @@ export default function ExerciseGuide({
             <span>{name}</span>
             <small>{seconds} сек</small>
           </span>
-          {hint && <span className={s.hint}>{hint}</span>}
+          {equipment && <span className={s.hint}>{equipment}</span>}
         </span>
         <ZoomIn size={17} />
       </button>

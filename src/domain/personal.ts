@@ -101,6 +101,24 @@ function option(name: string, p: Profile, step: number) {
     );
 }
 
+export function equipmentLabel(name: string, p?: Profile, step = 0) {
+  const gear = byName.get(name)?.gear ?? [];
+  const detail = p ? option(name, p, step) : undefined;
+  const labels: string[] = gear.map((key) =>
+    detail && ["db", "ankle", "band"].includes(key) ? detail : equipment[key],
+  );
+  if (floor.includes(name)) labels.push(equipment.mat);
+  if (detail && name === "Ягодичный мост")
+    labels.push("Лёгкая резинка (по желанию)");
+  if (detail && name === "Приседания" && p)
+    labels.push(
+      "Гантель " +
+        String(nextWeight(p.dumbbells, step)).replace(".", ",") +
+        " кг (по желанию)",
+    );
+  return labels.join(" · ");
+}
+
 export function schedule(date: string, p: Profile) {
   const day = (new Date(date + "T12:00").getDay() + 6) % 7;
   const days = choices.days.filter((d) => p.days.includes(d));

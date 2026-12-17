@@ -1,7 +1,7 @@
 import Calendar from "./Calendar";
 import type { useCalendar } from "../data/calendar";
 import { loadStep, prescribe, type Ratings } from "../domain/progress";
-import { personalize } from "../domain/personal";
+import { personalize, equipmentLabel } from "../domain/personal";
 import Profile from "./Profile";
 import { useProfile } from "../data/profile";
 import { UserRound } from "lucide-react";
@@ -287,22 +287,24 @@ function Today({
                   )}
                 </aside>
               )}
-              {i === 2 && (
+              {i === 2 && step !== 0 && (
                 <p className={s.note}>
-                  {step !== 0 && (
-                    <>
-                      Нагрузка {step > 0 ? "+" : ""}
-                      {step} ·{" "}
-                    </>
-                  )}
-                  Цель на подход. Закончи раньше, если устаёшь.
+                  Нагрузка {step > 0 ? "+" : ""}
+                  {step}
                 </p>
               )}
               {expanded && (
                 <ol>
                   {exercises.map((ex, j) => (
                     <li key={j}>
-                      <ExerciseGuide {...ex} />
+                      <ExerciseGuide
+                        {...ex}
+                        equipment={equipmentLabel(
+                          ex.name,
+                          profile.settings,
+                          step,
+                        )}
+                      />
                     </li>
                   ))}
                 </ol>
