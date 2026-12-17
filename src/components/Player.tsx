@@ -131,13 +131,17 @@ export default function Player({
   const saveResult = calendar.save;
   useEffect(() => {
     if (plan && timer && !phase && timer.done.length > 0) {
-      void saveResult(plan.date, {
-        done: timer.done.length,
-        total: list.length,
-        seconds: Math.min(86400, Math.floor(timer.elapsed / 1000)),
-      });
+      void saveResult(
+        plan.date,
+        {
+          done: timer.done.length,
+          total: list.length,
+          seconds: Math.min(86400, Math.floor(timer.elapsed / 1000)),
+        },
+        timer.done.map((i) => list[i].name),
+      );
     }
-  }, [plan, timer, phase, list.length, saveResult]);
+  }, [plan, timer, phase, list, saveResult]);
   if (!feedback.ratings && !session) return <p>Загрузка тренировки…</p>;
   if (!session || !timer)
     return children(
