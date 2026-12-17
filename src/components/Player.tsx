@@ -35,6 +35,7 @@ type Session = {
   plan: DailyWorkout;
   timer: Timer;
   muted: boolean;
+  custom?: boolean;
   rest?: number;
 };
 function restore(key: string): Session | null {
@@ -66,7 +67,12 @@ export default function Player({
   owner: string;
   account: Account | null;
   children: (
-    launch: (plan: DailyWorkout, rest?: number, sound?: boolean) => void,
+    launch: (
+      plan: DailyWorkout,
+      rest?: number,
+      sound?: boolean,
+      custom?: boolean,
+    ) => void,
     ratings: Ratings,
     message: string,
     calendar: ReturnType<typeof useCalendar>,
@@ -135,9 +141,15 @@ export default function Player({
   if (!feedback.ratings && !session) return <p>Загрузка тренировки…</p>;
   if (!session || !timer)
     return children(
-      (plan, rest = 15, sound = true) => {
+      (plan, rest = 15, sound = true, custom = false) => {
         if (sound) enable();
-        setSession({ plan, timer: start(Date.now()), muted: !sound, rest });
+        setSession({
+          plan,
+          timer: start(Date.now()),
+          muted: !sound,
+          rest,
+          custom,
+        });
         window.scrollTo(0, 0);
       },
       feedback.ratings!,
@@ -168,7 +180,8 @@ export default function Player({
           Выполнено упражнений {timer.done.length} из {list.length}
         </p>
         <p>Время занятия {clock(Math.floor(timer.elapsed / 1000))}</p>
-        {session.plan.blocks.length === 4 &&
+        {!session.custom &&
+        session.plan.blocks.length === 4 &&
         timer.done.length > 0 &&
         feedback.ratings ? (
           <Feedback

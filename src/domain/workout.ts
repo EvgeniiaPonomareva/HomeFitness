@@ -109,10 +109,16 @@ export function validPlan(
   try {
     return (
       saved?.date === date &&
-      (saved.blocks.length === 4 || (session && saved.blocks.length === 1)) &&
+      (session
+        ? saved.blocks.length >= 1 && saved.blocks.length <= 4
+        : saved.blocks.length === 4) &&
       saved.blocks.every(
         (block, i) =>
-          (saved.blocks.length === 1 || block.stage === stages[i]) &&
+          (session
+            ? i === 0 ||
+              stages.indexOf(block.stage) >
+                stages.indexOf(saved.blocks[i - 1].stage)
+            : block.stage === stages[i]) &&
           (session
             ? block.exercises.length > 0 && block.exercises.length <= 100
             : block.exercises.length === 4) &&

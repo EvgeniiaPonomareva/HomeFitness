@@ -1,3 +1,4 @@
+import Builder, { Library } from "./Builder";
 import { useEffect, useRef, useState } from "react";
 import { X, ListFilter, Play } from "lucide-react";
 import { usePrograms } from "../data/programs";
@@ -7,7 +8,7 @@ import { catalog, type DailyWorkout } from "../domain/workout";
 import { allowed, equipmentLabel } from "../domain/personal";
 import type { Profile } from "../domain/profile";
 import { initial, nextTarget, achieved, type Target } from "../domain/solo";
-import { clock, remaining, sequence, start } from "../domain/timer";
+import { clock } from "../domain/timer";
 import { guides } from "./ExerciseGuide";
 import { useSignals } from "./useSignals";
 import s from "./Quick.module.css";
@@ -17,7 +18,12 @@ type Props = {
   profile?: Profile;
   account: Account | null;
   calendar: ReturnType<typeof useCalendar>;
-  launch: (plan: DailyWorkout, rest?: number, sound?: boolean) => void;
+  launch: (
+    plan: DailyWorkout,
+    rest?: number,
+    sound?: boolean,
+    custom?: boolean,
+  ) => void;
 };
 
 export default function Quick(props: Props) {
@@ -75,8 +81,7 @@ function Picker({
 }) {
   const { programs, save, message } = progress;
   const [solo, mode] = useState(false);
-  const [index, select] = useState(2);
-  const block = plan.blocks[index];
+  const [searching, search] = useState(true);
   const choices = catalog.filter((ex) => !profile || allowed(ex.name, profile));
   const [name, choose] = useState(
     () =>
@@ -249,7 +254,7 @@ function Picker({
         </button>
       </div>
       <div className={s.tabs}>
-        {["Блок", "Упражнение"].map((label, i) => (
+        {["Блоки", "Упражнение"].map((label, i) => (
           <button
             key={label}
             aria-pressed={solo === !!i}
@@ -259,97 +264,77 @@ function Picker({
           </button>
         ))}
       </div>
-      {!solo ? (
-        <>
-          {plan.blocks.map((b, i) => (
-            <button
-              key={b.stage}
-              className={s.choice}
-              aria-pressed={index === i}
-              onClick={() => select(i)}
-            >
-              {b.stage}
-              <span>
-                {clock(
-                  remaining(sequence(b.exercises, profile?.rest), start(0)),
-                )}
-              </span>
-            </button>
-          ))}
-          <p>{[...new Set(block.exercises.map((x) => x.name))].join(" · ")}</p>
-          <button
-            className={s.primary}
-            onClick={() => {
-              close();
-              launch(
-                { ...plan, blocks: [block] },
-                profile?.rest,
-                profile?.sound,
-              );
+      <div hidden={solo}>
+        <Builder
+          plan={plan}
+          profile={profile}
+          run={(custom) => {
+            close();
+            launch(custom, profile?.rest, profile?.sound, true);
+          }}
+        />
+      </div>
+      {solo &&
+        (searching ? (
+          <Library
+            profile={profile}
+            pick={(ex) => {
+              choose(ex.name);
+              search(false);
             }}
-          >
-            <Play size={18} />
-            Начать блок
-          </button>
-        </>
-      ) : (
-        <>
-          {message && <p>{message}</p>}
-          <select
-            aria-label="Упражнение"
-            value={name}
-            onChange={(e) => choose(e.target.value)}
-          >
-            {choices.map((x) => (
-              <option key={x.name}>{x.name}</option>
-            ))}
-          </select>
-          {photo}
-          <p>{equipmentLabel(name, profile)}</p>
-          {saved && <p>В прошлый раз · {saved.actual.join(" / ")}</p>}
-          {programs && guide && (
-            <form
-              key={name + saved?.version}
-              onSubmit={(e) => {
-                e.preventDefault();
-                const data = new FormData(e.currentTarget);
-                const reps = Number(data.get("reps"));
-                set({
-                  sets: Number(data.get("sets")),
-                  rest: Number(data.get("rest")),
-                  reps,
-                  base: saved?.reps === reps ? saved.base : reps,
-                });
-                began.current = Date.now();
-                lock(true);
-                if (sound) enable();
-                e.currentTarget.closest("dialog")?.scrollTo(0, 0);
-              }}
-            >
-              <div className={s.fields}>
-                {(["sets", "reps", "rest"] as const).map((field, i) => (
-                  <label key={field}>
-                    {["Подходы", "Повторы", "Отдых, с"][i]}
-                    <input
-                      name={field}
-                      required
-                      type="number"
-                      inputMode="numeric"
-                      min={i === 2 ? 0 : 1}
-                      max={[10, 100, 300][i]}
-                      defaultValue={saved?.[field] ?? initial[field]}
-                    />
-                  </label>
-                ))}
-              </div>
-              <button className={s.primary}>
-                <Play size={18} />
-                Начать упражнение
-              </button>
-            </form>
-          )}
-        </>
-      )}
+          />
+        ) : (
+          <>
+            {message && <p>{message}</p>}
+            <button className={s.choice} onClick={() => search(true)}>
+              {name} · Изменить
+            </button>
+            {photo}
+            <p>{equipmentLabel(name, profile)}</p>
+            {saved && <p>В прошлый раз · {saved.actual.join(" / ")}</p>}
+            {programs && guide && (
+              <form
+                key={name + saved?.version}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const data = new FormData(e.currentTarget);
+                  const reps = Number(data.get("reps"));
+                  set({
+                    sets: Number(data.get("sets")),
+                    rest: Number(data.get("rest")),
+                    reps,
+                    base: saved?.reps === reps ? saved.base : reps,
+                  });
+                  began.current = Date.now();
+                  lock(true);
+                  if (sound) enable();
+                  e.currentTarget.closest("dialog")?.scrollTo(0, 0);
+                }}
+              >
+                <div className={s.fields}>
+                  {(["sets", "reps", "rest"] as const).map((field, i) => (
+                    <label key={field}>
+                      {["Подходы", "Повторы", "Отдых, с"][i]}
+                      <input
+                        name={field}
+                        required
+                        type="number"
+                        inputMode="numeric"
+                        min={i === 2 ? 0 : 1}
+                        max={[10, 100, 300][i]}
+                        defaultValue={saved?.[field] ?? initial[field]}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <button className={s.primary}>
+                  <Play size={18} />
+                  Начать упражнение
+                </button>
+              </form>
+            )}
+          </>
+        ))}
     </>
   );
 }

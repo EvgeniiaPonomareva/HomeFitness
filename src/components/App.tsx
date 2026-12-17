@@ -128,7 +128,12 @@ function Today({
   calendar: ReturnType<typeof useCalendar>;
   ratings: Ratings;
   feedbackMessage: string;
-  launch: (plan: DailyWorkout, rest?: number, sound?: boolean) => void;
+  launch: (
+    plan: DailyWorkout,
+    rest?: number,
+    sound?: boolean,
+    custom?: boolean,
+  ) => void;
   account: Session | null;
   leave: () => void;
   date: string;
