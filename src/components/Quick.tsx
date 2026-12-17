@@ -1,3 +1,4 @@
+import Assessment from "./Assessment";
 import Builder from "./Builder";
 import { useEffect, useRef, useState } from "react";
 import { X, ListFilter, Play } from "lucide-react";
@@ -7,7 +8,12 @@ import type { useCalendar } from "../data/calendar";
 import { catalog, type DailyWorkout } from "../domain/workout";
 import { equipmentLabel } from "../domain/personal";
 import type { Profile } from "../domain/profile";
-import { initial, nextTarget, type Target } from "../domain/solo";
+import {
+  adjust,
+  dose,
+  prescription,
+  type Prescription,
+} from "../domain/coaching";
 import { clock } from "../domain/timer";
 import { guides } from "./ExerciseGuide";
 import { useSignals } from "./useSignals";
@@ -30,14 +36,34 @@ type Props = {
 export default function Quick(props: Props) {
   const progress = usePrograms(props.account);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [open, set] = useState<"blocks" | "solo" | null>(null);
+  const [open, set] = useState<"blocks" | "solo" | "test" | null>(null);
   const id = props.profile?.soloId;
   const selected = id == null ? undefined : catalog[id];
-  const goal = (id != null && progress.programs?.[id]) || initial;
-  const [active, lock] = useState(false);
+  const goal =
+    selected && props.profile && id != null
+      ? prescription(selected, props.profile, progress.programs?.[id])
+      : undefined;
+  const [attempt, start] = useState<{
+    goal: Prescription;
+    version: number;
+    began: number;
+  }>();
+  const { enable, signal } = useSignals(!!attempt);
+
+  function launchSolo(test: boolean) {
+    if (!goal || id == null) return;
+    if (props.profile?.sound !== false) enable();
+    start({
+      goal,
+      version: progress.programs?.[id]?.version ?? 0,
+      began: Date.now(),
+    });
+    set(test ? "test" : "solo");
+    dialog.current?.showModal();
+  }
   return (
     <div className={s.quick}>
-      {selected && (
+      {selected && goal && (
         <section className={s.solo}>
           <small>
             {props.restDay
@@ -53,22 +79,47 @@ export default function Quick(props: Props) {
             }
             alt={selected.name}
           />
-          {progress.programs && (
-            <p>
-              {goal.sets} × {goal.reps} · отдых {goal.rest} сек
-            </p>
-          )}
+          {progress.programs &&
+            (goal.maximum ? (
+              <>
+                <strong>
+                  {goal.target.sets} × {dose(goal)}
+                </strong>
+                {goal.target.sets > 1 && (
+                  <p>Отдых между подходами · {goal.target.rest} сек</p>
+                )}
+                <p>
+                  Пробный результат · {goal.maximum}{" "}
+                  {goal.timed ? "сек" : "повт."}
+                  {goal.side ? " на сторону" : ""}
+                </p>
+              </>
+            ) : (
+              <>
+                <strong>Сначала один пробный подход</strong>
+                <p>
+                  {goal.timed
+                    ? "Секундомер измерит время."
+                    : "Введи число повторений после подхода."}{" "}
+                  По результату подберём нагрузку.
+                </p>
+              </>
+            ))}
+          <p>{equipmentLabel(selected.name, props.profile)}</p>
           {progress.message && <p>{progress.message}</p>}
           <button
             className={s.primary}
             disabled={!progress.programs}
-            onClick={() => {
-              set("solo");
-              dialog.current?.showModal();
-            }}
+            onClick={() => launchSolo(!goal.maximum)}
           >
-            <Play size={18} />К подходам
+            <Play size={18} />
+            {goal.maximum ? "Начать упражнение" : "Пробный подход"}
           </button>
+          {goal.maximum && (
+            <button onClick={() => launchSolo(true)}>
+              Повторить пробный подход
+            </button>
+          )}
           <a href="#profile">Изменить в профиле</a>
         </section>
       )}
@@ -84,15 +135,15 @@ export default function Quick(props: Props) {
       </button>
       <dialog
         aria-label={
-          open === "solo" ? selected?.name : "Собрать свою тренировку"
+          open !== "blocks" ? selected?.name : "Собрать свою тренировку"
         }
         ref={dialog}
         onCancel={(e) => {
-          if (active) e.preventDefault();
+          if (attempt) e.preventDefault();
         }}
         onClose={() => {
           set(null);
-          lock(false);
+          start(undefined);
         }}
       >
         {open === "blocks" && (
@@ -121,11 +172,31 @@ export default function Quick(props: Props) {
             />
           </>
         )}
-        {open === "solo" && selected && (
-          <Picker
+        {open === "test" && selected && attempt && id != null && (
+          <Assessment
+            goal={attempt.goal}
+            name={selected.name}
+            version={attempt.version}
+            signal={() => {
+              if (props.profile?.sound !== false) signal("start");
+            }}
+            close={() => dialog.current?.close()}
+            save={async (program, seconds) => {
+              await progress.save(id, program);
+              await props.calendar.save(props.plan.date, {
+                done: 1,
+                total: 1,
+                seconds,
+              });
+            }}
+          />
+        )}
+        {open === "solo" && selected && attempt && (
+          <SoloSession
             {...props}
             progress={progress}
-            lock={lock}
+            attempt={attempt}
+            signal={signal}
             close={() => dialog.current?.close()}
           />
         )}
@@ -133,229 +204,224 @@ export default function Quick(props: Props) {
     </div>
   );
 }
-function Picker({
+function SoloSession({
   plan,
   profile,
   progress,
   calendar,
   close,
-  lock,
+  attempt,
+  signal,
 }: Props & {
+  attempt: { goal: Prescription; version: number; began: number };
+  signal: ReturnType<typeof useSignals>["signal"];
   progress: ReturnType<typeof usePrograms>;
   close: () => void;
-  lock: (active: boolean) => void;
 }) {
-  const { programs, save, message } = progress;
   const id = profile!.soloId!;
   const name = catalog[id].name;
-  const saved = programs?.[id];
   const guide = guides[name];
-  const [target, set] = useState<Target>();
+  const [goal, change] = useState(attempt.goal);
+  const { target, timed, side } = goal;
   const [actual, record] = useState<number[]>([]);
-  const [end, rest] = useState(0);
-  const [now, tick] = useState(0);
-  const [finished, finish] = useState(false);
+  const [phase, setPhase] = useState<"work" | "rest" | "finished" | "retry">(
+    "work",
+  );
   const [busy, wait] = useState(false);
   const [error, warn] = useState(false);
-  const began = useRef(0);
-  const { enable, signal } = useSignals(!!target && !finished);
+  const [since, begin] = useState(attempt.began);
+  const [now, tick] = useState(attempt.began);
   const sound = profile?.sound !== false;
+  const resting = phase === "rest";
+  const seconds = resting
+    ? target.rest
+    : timed
+      ? target.reps * (side ? 2 : 1)
+      : 0;
+  const left = Math.max(0, seconds - (now - since) / 1000);
+  const second = timed && side && !resting && left <= target.reps;
+  const played = useRef("");
+  function transition(next: typeof phase) {
+    const time = Date.now();
+    tick(time);
+    begin(time);
+    setPhase(next);
+    played.current = "";
+  }
   useEffect(() => {
-    if (!end) return;
-    const timer = setInterval(() => {
+    if (!seconds || (phase !== "work" && !resting)) return;
+    function refresh() {
       const time = Date.now();
-      if (time >= end) {
-        rest(0);
-        if (sound) signal("start");
-      }
+      const elapsed = (time - since) / 1000;
       tick(time);
-    }, 150);
-    return () => clearInterval(timer);
-  }, [end, sound]);
-  function complete(result: number[]) {
-    rest(0);
-    finish(true);
-    if (sound) signal("end");
+      if (elapsed >= seconds) {
+        if (played.current === "end") return;
+        played.current = "end";
+        if (sound) signal(resting ? "start" : "end");
+        if (resting) transition("work");
+      } else if (
+        !resting &&
+        side &&
+        elapsed >= seconds / 2 &&
+        played.current !== "side"
+      ) {
+        played.current = "side";
+        if (sound) signal("side");
+      }
+    }
+    if (!resting && left === 0) return;
+    const timer = setInterval(refresh, 150);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [phase, since, seconds, sound, side, left === 0]);
+  function finish(result: number[]) {
+    if (!result.length) {
+      transition("retry");
+      return;
+    }
+    transition("finished");
+    if (sound && !timed) signal("end");
     void calendar.save(plan.date, {
       done: result.length,
-      total: target!.sets,
+      total: target.sets,
       seconds: Math.max(
         0,
-        Math.min(86400, Math.floor((Date.now() - began.current) / 1000)),
+        Math.min(86400, Math.floor((Date.now() - attempt.began) / 1000)),
       ),
     });
   }
-  if (target && finished)
+  function confirmSet() {
+    const result = [...actual, target.reps];
+    record(result);
+    if (result.length === target.sets) finish(result);
+    else {
+      transition("rest");
+      if (sound) signal("rest");
+    }
+  }
+  if (phase === "retry") {
+    const easier = adjust(goal, [], -1);
+    return (
+      <>
+        <h2>Остановились на первом подходе</h2>
+        <p>Отдохни. Если появилась боль, заверши занятие.</p>
+        {easier.reps < target.reps && (
+          <button
+            className={s.primary}
+            onClick={() => {
+              change({ ...goal, target: easier });
+              transition("rest");
+            }}
+          >
+            После отдыха · {dose({ ...goal, target: easier })}
+          </button>
+        )}
+        <button onClick={close}>Завершить занятие</button>
+      </>
+    );
+  }
+  if (phase === "finished")
     return (
       <>
         <h2>{name}</h2>
         <p>
           Выполнено подходов {actual.length} из {target.sets}
         </p>
-        <strong>Повторения · {actual.join(" / ")}</strong>
-        <h3>Как далось упражнение?</h3>
-        {[1, 0, -1].map((r) => {
-          const next = nextTarget(target, actual, r);
-
-          return (
-            <button
-              key={r}
-              className={r === 0 ? s.primary : s.choice}
-              disabled={busy}
-              onClick={async () => {
-                wait(true);
-                try {
-                  await save(id, {
-                    ...next,
-                    actual,
-                    version: (saved?.version ?? 0) + 1,
-                  });
-                  close();
-                } catch {
-                  warn(true);
-                  wait(false);
-                }
-              }}
-            >
-              {r === 1
-                ? "Слишком легко"
-                : r === 0
-                  ? "Повторить нагрузку"
-                  : "Упростить"}{" "}
-              · {next.sets} × {next.reps}
-            </button>
-          );
-        })}
-        <p>
-          Выбор сохранит результат и цель на следующий раз только для этого
-          упражнения.
-        </p>
-        {error && (
-          <p role="alert">Не удалось сохранить подходы. Попробуйте ещё раз.</p>
-        )}
-        <button disabled={busy} onClick={close}>
-          Выйти без сохранения подходов
-        </button>
-      </>
-    );
-  const photo = guide && (
-    <img
-      src={import.meta.env.BASE_URL + "exercises/" + guide.photo}
-      alt={name}
-    />
-  );
-  if (target)
-    return (
-      <>
-        <h2>{name}</h2>
         <strong>
-          Подход {actual.length + 1} из {target.sets} · цель {target.reps}
+          {actual.length} × {dose(goal)}
         </strong>
-        {photo}
-        {end ? (
-          <>
-            <p>Отдых</p>
-            <strong className={s.clock} role="timer">
-              {clock((end - now) / 1000)}
-            </strong>
-            <button className={s.primary} onClick={() => rest(0)}>
-              Пропустить отдых
-            </button>
-          </>
-        ) : (
-          <form
-            key={actual.length}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const result = [
-                ...actual,
-                Number(new FormData(e.currentTarget).get("done")),
-              ];
-              record(result);
-              if (result.length === target.sets) complete(result);
-              else if (target.rest) {
-                const time = Date.now();
-                tick(time);
-                rest(time + target.rest * 1000);
-                if (sound) signal("rest");
+        <h3>Как далось упражнение?</h3>
+        {([1, 0, -1] as const).map((r) => (
+          <button
+            key={r}
+            className={r === 0 ? s.primary : s.choice}
+            disabled={busy}
+            onClick={async () => {
+              wait(true);
+              try {
+                await progress.save(id, {
+                  ...adjust(goal, actual, r),
+                  maximum: goal.maximum,
+                  actual,
+                  version: attempt.version + 1,
+                });
+                close();
+              } catch {
+                warn(true);
+                wait(false);
               }
             }}
           >
-            <p>{guide.tip}</p>
-            <label>
-              Сколько повторений выполнено?
-              <input
-                required
-                name="done"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={100}
-                defaultValue={target.reps}
-              />
-            </label>
-            <button className={s.primary}>Подход выполнен</button>
-          </form>
+            {r === 1
+              ? "Слишком легко"
+              : r === 0
+                ? "В самый раз"
+                : "Слишком тяжело"}
+          </button>
+        ))}
+        <p>
+          {actual.length < target.sets
+            ? "После неполного занятия нагрузка не повысится."
+            : "По оценке подберём нагрузку на следующее занятие."}
+        </p>
+        {error && (
+          <p role="alert">Не удалось сохранить оценку. Попробуй ещё раз.</p>
         )}
-        {actual.length > 0 && <p>Выполнено · {actual.join(" / ")}</p>}
-        <button onClick={() => (actual.length ? complete(actual) : close())}>
-          Завершить досрочно
+        <button disabled={busy} onClick={close}>
+          Пропустить оценку
         </button>
       </>
     );
   return (
     <>
-      <div className={s.title}>
-        <h2>{name}</h2>
-        <button aria-label="Закрыть" onClick={close}>
-          <X />
-        </button>
-      </div>
-      {message && <p>{message}</p>}
-      {photo}
-      <p>{equipmentLabel(name, profile)}</p>
-      {saved && <p>В прошлый раз · {saved.actual.join(" / ")}</p>}
-      {programs && guide && (
-        <form
-          key={name + saved?.version}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const data = new FormData(e.currentTarget);
-            const reps = Number(data.get("reps"));
-            set({
-              sets: Number(data.get("sets")),
-              rest: Number(data.get("rest")),
-              reps,
-              base: saved?.reps === reps ? saved.base : reps,
-            });
-            began.current = Date.now();
-            lock(true);
-            if (sound) enable();
-            e.currentTarget.closest("dialog")?.scrollTo(0, 0);
-          }}
-        >
-          <div className={s.fields}>
-            {(["sets", "reps", "rest"] as const).map((field, i) => (
-              <label key={field}>
-                {["Подходы", "Повторы", "Отдых, с"][i]}
-                <input
-                  name={field}
-                  required
-                  type="number"
-                  inputMode="numeric"
-                  min={i === 2 ? 0 : 1}
-                  max={[10, 100, 300][i]}
-                  defaultValue={saved?.[field] ?? initial[field]}
-                />
-              </label>
-            ))}
-          </div>
-          <button className={s.primary}>
-            <Play size={18} />
-            Начать упражнение
+      <h2>{name}</h2>
+      <strong>
+        Подход {actual.length + 1} из {target.sets} · {dose(goal)}
+      </strong>
+      <img
+        src={import.meta.env.BASE_URL + "exercises/" + guide.photo}
+        alt={name}
+      />
+      {resting ? (
+        <>
+          <p>Отдых</p>
+          <strong className={s.clock} role="timer">
+            {clock(left)}
+          </strong>
+        </>
+      ) : (
+        <>
+          {timed && (
+            <>
+              <strong className={s.clock} role="timer">
+                {clock(left)}
+              </strong>
+              <p role="status">
+                {left === 0
+                  ? "Время вышло"
+                  : side
+                    ? second
+                      ? "Смени сторону"
+                      : "Первая сторона"
+                    : "Выполняй в удобном темпе"}
+              </p>
+            </>
+          )}
+          <p>{guide.tip}</p>
+          <p>Сохраняй технику. Не работай до отказа.</p>
+          <button
+            className={s.primary}
+            disabled={timed && left > 0}
+            onClick={confirmSet}
+          >
+            Подход выполнен
           </button>
-        </form>
+        </>
       )}
+      <button onClick={() => finish(actual)}>Завершить досрочно</button>
     </>
   );
 }

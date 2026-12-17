@@ -27,8 +27,10 @@ export function usePrograms(account: Account | null) {
     async function sync() {
       let local = await merge(key, {});
       if (!active) return;
-      set(local);
-      if (!account) return;
+      if (!account || !navigator.onLine) {
+        set(local);
+        return;
+      }
       const send = async (exercise?: number): Promise<Programs> =>
         (
           await post({
@@ -52,6 +54,7 @@ export function usePrograms(account: Account | null) {
           warn("");
         }
       } catch {
+        if (active) set(local);
         if (active)
           warn(
             "Прогресс на устройстве. Повторим синхронизацию при подключении.",
