@@ -96,7 +96,7 @@ export default function ExerciseGuide({
   equipment,
 }: {
   name: string;
-  seconds: number;
+  seconds?: number;
   hint?: string;
   equipment: string;
 }) {
@@ -115,7 +115,7 @@ export default function ExerciseGuide({
         <span className={s.details}>
           <span className={s.title}>
             <span>{name}</span>
-            <small>{seconds} сек</small>
+            {seconds !== undefined && <small>{seconds} сек</small>}
           </span>
           {equipment && <span className={s.hint}>{equipment}</span>}
         </span>

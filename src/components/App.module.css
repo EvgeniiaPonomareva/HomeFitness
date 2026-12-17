@@ -165,47 +165,11 @@
   font-size: 14px;
   color: var(--muted);
 }
-.page header .entry {
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 750;
-  letter-spacing: 0;
-  border: 1px solid #adc1b9;
-  padding: 10px 20px;
-  border-radius: 24px;
-  text-decoration: none;
-  margin-left: auto;
-}
-.page header .entry:hover {
-  background: #e5eee5;
-}
 .page .hero time {
   color: white;
   margin: 0 0 8px;
   text-align: left;
   font-size: 14px;
-}
-.profile {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  text-decoration: none;
-  color: inherit;
-  margin-left: auto;
-  min-width: 42px;
-  min-height: 42px;
-  font-size: 15px;
-  letter-spacing: 0;
-}
-.page header .entry {
-  margin-left: 4px;
-  padding: 10px 14px;
-}
-@media (max-width: 480px) {
-  .profile span {
-    display: none;
-  }
 }
 .focus {
   margin-top: 12px;
@@ -223,21 +187,10 @@
   display: block;
   margin-bottom: var(--xs);
 }
-.calendar {
-  display: flex;
-  align-items: center;
-  gap: var(--sm);
-  color: var(--ink);
-  font-weight: 750;
-  font-size: 15px;
-  text-decoration: none;
-  padding: 12px var(--md);
-  margin-bottom: var(--md);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 16px;
+.shell {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    calc(88px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
 }
-.calendar svg:last-child {
-  margin-left: auto;
-  transform: rotate(-90deg);
+.shell :is(button, input, select, a) {
+  scroll-margin-bottom: calc(90px + env(safe-area-inset-bottom));
 }

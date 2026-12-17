@@ -3,7 +3,7 @@ import { additions, byName, equipment } from "./moves";
 import { choices, type Profile } from "./profile";
 import { catalog, stages, type DailyWorkout } from "./workout";
 
-const muscles: Record<string, string[]> = {
+export const muscles: Record<string, string[]> = {
   ...Object.fromEntries(additions.map((move) => [move.name, move.muscles])),
   Приседания: ["Квадрицепсы", "Ягодицы"],
   "Выпады назад": ["Ягодицы", "Квадрицепсы"],

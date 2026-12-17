@@ -79,6 +79,7 @@ function Weights({
   );
 }
 export default function Profile({
+  leave,
   settings,
   back,
   save,
@@ -87,6 +88,7 @@ export default function Profile({
   reload,
   guest,
 }: {
+  leave: () => void;
   settings?: Settings;
   back: () => void;
   save: (v: Settings) => Promise<void>;
@@ -188,15 +190,22 @@ export default function Profile({
         <button onClick={back}>
           <ArrowLeft size={18} />К тренировке
         </button>
-        {step < 6 && <span>Шаг {step + 1} из 6</span>}
+        {guest ? (
+          <a href="#login" className={s.login}>
+            Войти
+          </a>
+        ) : (
+          <button onClick={leave}>Выйти</button>
+        )}
       </header>
       {step < 6 && (
-        <div className={s.track}>
+        <div aria-label={"Шаг " + (step + 1) + " из 6"} className={s.track}>
           {steps.map((x, i) => (
             <i key={x} className={i <= step ? s.on : ""} />
           ))}
         </div>
       )}
+      {step < 6 && <small>Шаг {step + 1} из 6</small>}
       <h1>{steps[step] ?? "Мой профиль"}</h1>
       <p>
         {
