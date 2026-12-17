@@ -1,13 +1,23 @@
-import { useState } from "react";
+import { nextReminder } from "../domain/motivation";
+import type { Rewards } from "../domain/rewards";
+import { useState, useEffect } from "react";
 import { Bell } from "lucide-react";
-import { readOptions, enable, disable, supported } from "../data/reminders";
+import {
+  updateMotivation,
+  readOptions,
+  enable,
+  disable,
+  supported,
+} from "../data/reminders";
 import type { Account } from "../data/cloud";
 import s from "./Reminders.module.css";
 export default function Reminders({
+  game,
   account,
   days,
   completed,
 }: {
+  game: Rewards;
   account: Account | null;
   days: string[];
   completed?: string;
@@ -17,9 +27,27 @@ export default function Reminders({
   const [time, setTime] = useState(own?.times[0] ?? "09:00");
   const [late, setLate] = useState(own?.times[1] ?? "19:00");
   const [second, toggle] = useState(!!own?.times[1]);
+  const [returning, setReturning] = useState(
+    own?.motivation?.returning ?? !saved,
+  );
+  const [progress, setProgress] = useState(own?.motivation?.progress ?? false);
   const [busy, working] = useState(false);
   const [message, tell] = useState("");
   const denied = supported() && Notification.permission === "denied";
+  const [now, refresh] = useState(() => new Date());
+  useEffect(() => {
+    const tick = () => refresh(new Date());
+    const interval = setInterval(tick, 15000);
+    window.addEventListener("focus", tick);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", tick);
+    };
+  }, []);
+  const next =
+    own && !denied && supported()
+      ? nextReminder(now, days, own.times, completed)
+      : undefined;
   async function change(off: boolean) {
     if (
       !off &&
@@ -30,6 +58,7 @@ export default function Reminders({
       );
       return;
     }
+    refresh(new Date());
     working(true);
     tell("");
     try {
@@ -38,14 +67,15 @@ export default function Reminders({
         setSaved(null);
         tell("Напоминания выключены.");
       } else {
-        setSaved(
-          await enable(
-            account,
-            days,
-            second ? [time, late] : [time],
-            completed,
-          ),
+        const options = await enable(
+          account,
+          days,
+          second ? [time, late] : [time],
+          { returning, progress },
+          completed,
         );
+        setSaved(options);
+        await updateMotivation(options.owner, game, options);
         tell("Напоминания настроены на этом устройстве.");
       }
     } catch {
@@ -57,12 +87,26 @@ export default function Reminders({
     }
   }
   return (
-    <details className={s.card}>
+    <details className={s.card} onToggle={() => refresh(new Date())}>
       <summary>
         <Bell size={18} />
         Напоминания{" "}
         <small>{own && !denied ? own.times.join(" · ") : "Выкл."}</small>
       </summary>
+      {next && (
+        <p>
+          <strong>
+            Ближайшее напоминание —{" "}
+            {next.toLocaleString("ru", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </strong>
+        </p>
+      )}
       {!supported() ? (
         <p>
           На iPhone с iOS 16.4 или новее открой сайт в Safari, нажми
@@ -74,7 +118,8 @@ export default function Reminders({
       ) : (
         <>
           <p>
-            {days.join(" · ")} по местному времени. После полной тренировки
+            Только в дни тренировок ({days.join(", ")}) по местному времени. Дни
+            можно изменить в расписании профиля. После полной тренировки
             напоминания на этот день отменяются при синхронизации.
           </p>
           <label>
@@ -104,6 +149,27 @@ export default function Reminders({
               />
             </label>
           )}
+          <label>
+            После перерыва
+            <input
+              type="checkbox"
+              checked={returning}
+              onChange={(e) => setReturning(e.target.checked)}
+            />
+          </label>
+          <label>
+            Мой прогресс
+            <input
+              type="checkbox"
+              checked={progress}
+              onChange={(e) => setProgress(e.target.checked)}
+            />
+          </label>
+          <p>
+            Вместо обычного текста — приглашение вернуться после 7 дней без
+            визита или прогресс недели и XP. Число уведомлений не изменится.
+            Прогресс может быть виден на экране блокировки.
+          </p>
           <p>
             Для отправки сохраняем подписку устройства, часовой пояс, расписание
             и отметку о выполнении. На этом устройстве действует одна подписка.
@@ -114,7 +180,7 @@ export default function Reminders({
             </p>
           )}
           <button type="button" disabled={busy} onClick={() => change(false)}>
-            {own ? "Обновить время" : "Включить уведомления"}
+            {own ? "Сохранить напоминания" : "Включить уведомления"}
           </button>
         </>
       )}

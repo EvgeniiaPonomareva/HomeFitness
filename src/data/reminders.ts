@@ -1,6 +1,11 @@
+import { connect } from "./plans";
+import { localDate } from "../domain/calendar";
+import { progressNote, type Motivation } from "../domain/motivation";
+import type { Rewards } from "../domain/rewards";
 import { post, type Account } from "./cloud";
 const storage = "HomeFitness.reminders";
 export type Options = {
+  motivation?: Motivation;
   owner: string;
   times: string[];
   device: string;
@@ -53,6 +58,7 @@ export async function enable(
   account: Account | null,
   days: string[],
   times: string[],
+  motivation: Motivation,
   completed?: string,
 ) {
   if ((await Notification.requestPermission()) !== "granted") throw Error();
@@ -66,6 +72,7 @@ export async function enable(
       applicationServerKey: key,
     }));
   const options = {
+    motivation,
     owner: account?.owner ?? "guest",
     times,
     endpoint: subscription.endpoint,
@@ -88,10 +95,52 @@ export async function disable(options: Options) {
     disable: true,
   });
   localStorage.removeItem(storage);
+  const db = await connect();
+  try {
+    await db.delete("plans", "push-motivation");
+  } finally {
+    db.close();
+  }
   if (supported()) {
     const sub = await (
       await navigator.serviceWorker.ready
     ).pushManager.getSubscription();
     if (sub?.endpoint === options.endpoint) await sub.unsubscribe();
+  }
+}
+
+export async function updateMotivation(
+  owner: string,
+  game: Rewards,
+  options = readOptions(),
+) {
+  if (
+    !options ||
+    options.owner !== owner ||
+    document.visibilityState !== "visible"
+  )
+    return;
+  const db = await connect();
+  try {
+    const tx = db.transaction("plans", "readwrite");
+    const old = await tx.store.get("push-motivation");
+    if (!options.motivation?.progress && !options.motivation?.returning) {
+      await tx.store.delete("push-motivation");
+    } else {
+      await tx.store.put(
+        {
+          ...(old?.owner === owner ? old : {}),
+          owner,
+          lastVisit: localDate(new Date()),
+          returned: false,
+          returning: options.motivation.returning,
+          notes: options.motivation.progress ? progressNote(game) : {},
+        },
+        "push-motivation",
+      );
+    }
+    await tx.done;
+  } finally {
+    db.close();
   }
 }

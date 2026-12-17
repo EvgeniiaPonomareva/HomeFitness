@@ -1,7 +1,7 @@
 import { rewards } from "../domain/rewards";
 import { Dashboard } from "./Rewards";
 import Reminders from "./Reminders";
-import { readOptions, register } from "../data/reminders";
+import { readOptions, register, updateMotivation } from "../data/reminders";
 import Calendar from "./Calendar";
 import type { useCalendar } from "../data/calendar";
 import { loadStep, prescribe, type Ratings } from "../domain/progress";
@@ -145,6 +145,25 @@ function Today({
   const result = calendar.results[date];
   const completed = result && result.done === result.total ? date : undefined;
   const days = profile.settings?.days;
+  useEffect(() => {
+    function visit() {
+      if (profile.ready && !profile.busy)
+        void updateMotivation(account?.owner ?? "guest", game).catch(() =>
+          setReminderError(true),
+        );
+    }
+    visit();
+    document.addEventListener("visibilitychange", visit);
+    return () => document.removeEventListener("visibilitychange", visit);
+  }, [
+    account,
+    calendar.results,
+    ratings,
+    days,
+    date,
+    profile.ready,
+    profile.busy,
+  ]);
   const [reminderError, setReminderError] = useState(false);
   useEffect(() => {
     const refresh = () => {
@@ -219,7 +238,12 @@ function Today({
         <Profile
           reminders={
             days ? (
-              <Reminders account={account} days={days} completed={completed} />
+              <Reminders
+                game={game}
+                account={account}
+                days={days}
+                completed={completed}
+              />
             ) : null
           }
           leave={() => {
