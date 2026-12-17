@@ -1,6 +1,6 @@
 import { additions } from "../domain/moves";
 import { useId, useRef } from "react";
-import { X, ZoomIn } from "lucide-react";
+import { X } from "lucide-react";
 import s from "./ExerciseGuide.module.css";
 
 export const guides: Record<string, { photo: string; tip: string }> = {
@@ -125,7 +125,6 @@ export default function ExerciseGuide({
           </span>
           {equipment && <span className={s.hint}>{equipment}</span>}
         </span>
-        <ZoomIn size={17} />
       </button>
       <dialog
         ref={dialog}

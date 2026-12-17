@@ -208,20 +208,6 @@ export default function Player({
     <main className={s.player}>
       <header>
         <button
-          aria-label="Завершить тренировку"
-          disabled={exit}
-          onClick={() => {
-            resumeAfterCancel.current = running;
-            act("pause");
-            setExit(true);
-          }}
-        >
-          <X />
-        </button>
-        <strong>
-          {ex.stage} · {phase.index + 1} из {list.length}
-        </strong>
-        <button
           aria-label={muted ? "Включить звук" : "Выключить звук"}
           onClick={() => {
             if (muted) enable();
@@ -231,6 +217,20 @@ export default function Player({
           }}
         >
           {muted ? <VolumeX /> : <Volume2 />}
+        </button>
+        <strong>
+          {ex.stage} · {phase.index + 1} из {list.length}
+        </strong>
+        <button
+          aria-label="Завершить тренировку"
+          disabled={exit}
+          onClick={() => {
+            resumeAfterCancel.current = running;
+            act("pause");
+            setExit(true);
+          }}
+        >
+          <X />
         </button>
       </header>
       <progress
@@ -319,7 +319,9 @@ export default function Player({
               {running ? "Пауза" : "Продолжить"}
             </button>
             <button
-              aria-label={work ? "Следующее упражнение" : "Пропустить ожидание"}
+              aria-label={
+                work ? "Пропустить упражнение" : "Пропустить ожидание"
+              }
               onClick={() => act("next")}
             >
               <SkipForward />

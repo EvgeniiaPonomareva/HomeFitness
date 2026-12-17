@@ -3,7 +3,9 @@ import { ChevronRight, Plus, X, ArrowLeft } from "lucide-react";
 import type { DailyWorkout, Exercise } from "../domain/workout";
 import { searchExercises } from "../domain/sections";
 import { repetitions } from "../domain/progress";
-import { allowed, orderBlock } from "../domain/personal";
+import Order from "./Order";
+import type { Draft } from "../domain/edit";
+import { allowed } from "../domain/personal";
 import type { Profile } from "../domain/profile";
 import { clock, sequence, remaining, start } from "../domain/timer";
 import { workTime, distribute } from "../domain/builder";
@@ -59,16 +61,20 @@ export function Library({
 }
 
 export default function Builder({
+  draftState,
+  saveDraft,
   plan,
   profile,
   run,
 }: {
+  draftState: Draft;
+  saveDraft: (d: Draft) => void;
   plan: DailyWorkout;
   profile?: Profile;
   run: (plan: DailyWorkout) => void;
 }) {
-  const [draft, set] = useState(plan.blocks);
-  const [selected, check] = useState<boolean[]>([]);
+  const { blocks: draft, selected } = draftState;
+  const [undo, remember] = useState<Draft>();
   const [editing, edit] = useState<number | null>(null);
   const blocks = draft.filter((_, i) => selected[i]);
   const total = remaining(
@@ -79,16 +85,21 @@ export default function Builder({
     start(0),
   );
   function toggle(i: number, on: boolean) {
-    check((old) => draft.map((_, j) => (i === j ? on : !!old[j])));
+    saveDraft({
+      blocks: draft,
+      selected: draft.map((_, j) => (i === j ? on : !!selected[j])),
+    });
+    remember(undefined);
   }
   if (editing !== null) {
     const { stage, exercises: list } = draft[editing];
-    const update = (exercises: Exercise[]) =>
-      set(
-        draft.map((b, i) =>
-          i === editing ? { stage, exercises: orderBlock(exercises) } : b,
-        ),
-      );
+    const update = (exercises: Exercise[], removing = false) => {
+      remember(removing ? draftState : undefined);
+      saveDraft({
+        selected,
+        blocks: draft.map((b, i) => (i === editing ? { stage, exercises } : b)),
+      });
+    };
     const time = workTime(list);
     const valid =
       list.length > 0 &&
@@ -108,6 +119,16 @@ export default function Builder({
         <h3>
           {stage} · {clock(time)}
         </h3>
+        {undo && (
+          <button
+            onClick={() => {
+              saveDraft(undo);
+              remember(undefined);
+            }}
+          >
+            Отменить удаление
+          </button>
+        )}
         {list.length > 0 && (
           <>
             {stage === "Заминка" && (
@@ -168,47 +189,58 @@ export default function Builder({
                 ? "Без пауз · по 30 секунд"
                 : "Порядок выполнения"}
             </div>
-            {list.map((ex, i) => (
-              <div className={s.row} key={i}>
-                <span>
-                  {i + 1}. {ex.name} · {ex.reps !== undefined ? "повт." : "сек"}
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  disabled={stage === "Разминка"}
-                  max={ex.reps !== undefined ? 100 : 120}
-                  inputMode="numeric"
-                  aria-label={ex.name + (ex.reps ? ", повторений" : ", секунд")}
-                  value={(ex.reps ?? ex.seconds) || ""}
-                  onChange={(e) =>
-                    update(
-                      list.map((x, j) =>
-                        i === j
-                          ? x.reps !== undefined
-                            ? {
-                                ...x,
-                                reps: Number(e.target.value),
-                                seconds: Math.min(
-                                  120,
-                                  Number(e.target.value) * 5,
-                                ),
-                              }
-                            : { ...x, seconds: Number(e.target.value) }
-                          : x,
-                      ),
-                    )
-                  }
-                />
-                <button
-                  aria-label={"Убрать " + ex.name}
-                  onClick={() => update(list.filter((_, j) => j !== i))}
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            ))}
-            <button onClick={() => update([])}>Очистить список</button>
+            <div data-order>
+              {list.map((ex, i) => (
+                <div data-row key={i}>
+                  <div className={s.row}>
+                    <span>
+                      {ex.name} · {ex.reps !== undefined ? "повт." : "сек"}
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      disabled={stage === "Разминка"}
+                      max={ex.reps !== undefined ? 100 : 120}
+                      inputMode="numeric"
+                      aria-label={
+                        ex.name + (ex.reps ? ", повторений" : ", секунд")
+                      }
+                      value={(ex.reps ?? ex.seconds) || ""}
+                      onChange={(e) =>
+                        update(
+                          list.map((x, j) =>
+                            i === j
+                              ? x.reps !== undefined
+                                ? {
+                                    ...x,
+                                    reps: Number(e.target.value),
+                                    seconds: Math.min(
+                                      120,
+                                      Number(e.target.value) * 5,
+                                    ),
+                                  }
+                                : { ...x, seconds: Number(e.target.value) }
+                              : x,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                  <Order
+                    list={list}
+                    index={i}
+                    update={update}
+                    remove={() =>
+                      update(
+                        list.filter((_, j) => j !== i),
+                        true,
+                      )
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+            <button onClick={() => update([], true)}>Очистить список</button>
           </>
         )}
         <h3>Добавить упражнение</h3>

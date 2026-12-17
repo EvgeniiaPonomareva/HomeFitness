@@ -117,9 +117,10 @@ export function validPlan(
       saved.blocks.every(
         (block, i) =>
           (session
-            ? i === 0 ||
-              stages.indexOf(block.stage) >
-                stages.indexOf(saved.blocks[i - 1].stage)
+            ? stages.includes(block.stage) &&
+              (i === 0 ||
+                stages.indexOf(block.stage) >
+                  stages.indexOf(saved.blocks[i - 1].stage))
             : block.stage === stages[i]) &&
           (session
             ? block.exercises.length > 0 && block.exercises.length <= 100
@@ -128,7 +129,7 @@ export function validPlan(
             (session ? catalog : draw).some(
               (item) =>
                 item.name === ex.name &&
-                item.stage === block.stage &&
+                (session || item.stage === block.stage) &&
                 ex.stage === block.stage &&
                 (ex.hint === undefined || typeof ex.hint === "string") &&
                 (session
