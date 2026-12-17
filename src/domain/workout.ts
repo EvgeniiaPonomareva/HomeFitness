@@ -52,6 +52,7 @@ const draw = [
   ]),
 ];
 
+// Solo progress uses stable catalog indices. Append new exercises and update the server range.
 export const catalog: Exercise[] = [
   ...draw,
   ...additions.map(({ name, stage }) => ({
@@ -108,10 +109,10 @@ export function validPlan(
   try {
     return (
       saved?.date === date &&
-      saved.blocks.length === 4 &&
+      (saved.blocks.length === 4 || (session && saved.blocks.length === 1)) &&
       saved.blocks.every(
         (block, i) =>
-          block.stage === stages[i] &&
+          (saved.blocks.length === 1 || block.stage === stages[i]) &&
           (session
             ? block.exercises.length > 0 && block.exercises.length <= 100
             : block.exercises.length === 4) &&
@@ -120,6 +121,7 @@ export function validPlan(
               (item) =>
                 item.name === ex.name &&
                 item.stage === block.stage &&
+                ex.stage === block.stage &&
                 (ex.hint === undefined || typeof ex.hint === "string") &&
                 (session
                   ? Number.isInteger(ex.seconds) &&

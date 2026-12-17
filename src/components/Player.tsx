@@ -168,7 +168,9 @@ export default function Player({
           Выполнено упражнений {timer.done.length} из {list.length}
         </p>
         <p>Время занятия {clock(Math.floor(timer.elapsed / 1000))}</p>
-        {timer.done.length > 0 && feedback.ratings ? (
+        {session.plan.blocks.length === 4 &&
+        timer.done.length > 0 &&
+        feedback.ratings ? (
           <Feedback
             day={session.plan.date}
             ratings={feedback.ratings}

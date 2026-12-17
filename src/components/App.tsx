@@ -1,3 +1,4 @@
+import Quick from "./Quick";
 import { rewards } from "../domain/rewards";
 import { Dashboard } from "./Rewards";
 import Reminders from "./Reminders";
@@ -319,6 +320,13 @@ function Today({
             Новая тренировка
           </button>
         </section>
+        <Quick
+          plan={plan}
+          profile={profile.settings ?? undefined}
+          launch={launch}
+          account={account}
+          calendar={calendar}
+        />
         <Dashboard data={game} today={date} />
         <div className={s.heading}>
           <h2>План тренировки</h2>
