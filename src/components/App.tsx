@@ -128,7 +128,7 @@ function Today({
   leave: () => void;
   date: string;
 }) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const {
     plan: seed,
     failed,
@@ -258,78 +258,81 @@ function Today({
         <div className={s.heading}>
           <h2>План тренировки</h2>
           <button
+            aria-controls="daily-plan"
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
           >
             {expanded ? "Свернуть" : "Развернуть"} всё <ChevronDown size={16} />
           </button>
         </div>
-        <p className={s.note}>
-          {custom
-            ? "Паузы уже включены во время блоков."
-            : "Время блоков указано без пауз."}
-        </p>
-        <div className={s.grid} aria-live="polite">
-          {plan.blocks.map(({ stage, exercises }, i) => {
-            const Icon = icons[i];
-            return (
-              <section key={stage}>
-                <h3>
-                  <span>
-                    <Icon size={22} />
-                  </span>
-                  {stage}
-                  <small>
-                    {custom
-                      ? clock(custom.budgets[i])
-                      : duration(exercises) + " мин"}
-                  </small>
-                </h3>
-                {i === 2 && custom && (
-                  <aside className={s.focus}>
-                    <strong>
-                      {custom.missed.length
-                        ? custom.primary.join(" · ")
-                        : custom.targets.join(" · ") || "Всё тело"}
-                    </strong>
-                    {custom.missed.map((group) => (
-                      <p key={group}>
-                        Для группы «{group}» пока нет подходящих упражнений.
-                      </p>
-                    ))}
-                    {custom.names.length === 1 && (
-                      <p>
-                        В этом блоке повторяется одно упражнение. При усталости
-                        заверши блок раньше.
-                      </p>
-                    )}
-                  </aside>
-                )}
-                {i === 2 && step !== 0 && (
-                  <p className={s.note}>
-                    Нагрузка {step > 0 ? "+" : ""}
-                    {step}
-                  </p>
-                )}
-                {expanded && (
-                  <ol>
-                    {exercises.map((ex, j) => (
-                      <li key={j}>
-                        <ExerciseGuide
-                          {...ex}
-                          equipment={equipmentLabel(
-                            ex.name,
-                            profile.settings,
-                            step,
-                          )}
-                        />
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </section>
-            );
-          })}
+        <div id="daily-plan" hidden={!expanded}>
+          <p className={s.note}>
+            {custom
+              ? "Паузы уже включены во время блоков."
+              : "Время блоков указано без пауз."}
+          </p>
+          <div className={s.grid} aria-live="polite">
+            {plan.blocks.map(({ stage, exercises }, i) => {
+              const Icon = icons[i];
+              return (
+                <section key={stage}>
+                  <h3>
+                    <span>
+                      <Icon size={22} />
+                    </span>
+                    {stage}
+                    <small>
+                      {custom
+                        ? clock(custom.budgets[i])
+                        : duration(exercises) + " мин"}
+                    </small>
+                  </h3>
+                  {i === 2 && custom && (
+                    <aside className={s.focus}>
+                      <strong>
+                        {custom.missed.length
+                          ? custom.primary.join(" · ")
+                          : custom.targets.join(" · ") || "Всё тело"}
+                      </strong>
+                      {custom.missed.map((group) => (
+                        <p key={group}>
+                          Для группы «{group}» пока нет подходящих упражнений.
+                        </p>
+                      ))}
+                      {custom.names.length === 1 && (
+                        <p>
+                          В этом блоке повторяется одно упражнение. При
+                          усталости заверши блок раньше.
+                        </p>
+                      )}
+                    </aside>
+                  )}
+                  {i === 2 && step !== 0 && (
+                    <p className={s.note}>
+                      Нагрузка {step > 0 ? "+" : ""}
+                      {step}
+                    </p>
+                  )}
+                  {expanded && (
+                    <ol>
+                      {exercises.map((ex, j) => (
+                        <li key={j}>
+                          <ExerciseGuide
+                            {...ex}
+                            equipment={equipmentLabel(
+                              ex.name,
+                              profile.settings,
+                              step,
+                            )}
+                          />
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+              );
+            })}
+          </div>
         </div>
       </main>
     );
