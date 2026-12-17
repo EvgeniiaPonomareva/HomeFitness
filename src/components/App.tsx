@@ -1,3 +1,7 @@
+import { rewards } from "../domain/rewards";
+import { Dashboard } from "./Rewards";
+import Reminders from "./Reminders";
+import { readOptions, register, updateMotivation } from "../data/reminders";
 import Calendar from "./Calendar";
 import type { useCalendar } from "../data/calendar";
 import { loadStep, prescribe, type Ratings } from "../domain/progress";
@@ -137,6 +141,50 @@ function Today({
     regenerate,
   } = usePlan(account, date);
   const profile = useProfile(account);
+  const game = rewards(date, calendar.results, ratings, profile.settings?.days);
+  const result = calendar.results[date];
+  const completed = result && result.done === result.total ? date : undefined;
+  const days = profile.settings?.days;
+  useEffect(() => {
+    function visit() {
+      if (profile.ready && !profile.busy)
+        void updateMotivation(account?.owner ?? "guest", game).catch(() =>
+          setReminderError(true),
+        );
+    }
+    visit();
+    document.addEventListener("visibilitychange", visit);
+    return () => document.removeEventListener("visibilitychange", visit);
+  }, [
+    account,
+    calendar.results,
+    ratings,
+    days,
+    date,
+    profile.ready,
+    profile.busy,
+  ]);
+  const [reminderError, setReminderError] = useState(false);
+  useEffect(() => {
+    const refresh = () => {
+      const options = readOptions();
+      if (!days || !options || options.owner !== (account?.owner ?? "guest"))
+        return;
+      void register(options, account, days, completed)
+        .then(() => setReminderError(false))
+        .catch(() => setReminderError(true));
+    };
+    refresh();
+    window.addEventListener("online", refresh);
+    return () => window.removeEventListener("online", refresh);
+  }, [days, account, completed]);
+  useEffect(() => {
+    function open(e: MessageEvent) {
+      if (e.data === "homefitness-today") location.hash = "#today";
+    }
+    navigator.serviceWorker?.addEventListener("message", open);
+    return () => navigator.serviceWorker?.removeEventListener("message", open);
+  }, []);
   const [route, setRoute] = useState(location.hash);
   useEffect(() => {
     const change = () => {
@@ -162,6 +210,7 @@ function Today({
     if (route === "#progress")
       return (
         <Progress
+          game={game}
           today={date}
           ratings={ratings}
           results={calendar.results}
@@ -187,6 +236,16 @@ function Today({
       if (!profile.ready || profile.busy) return <p>Загрузка профиля…</p>;
       return (
         <Profile
+          reminders={
+            days ? (
+              <Reminders
+                game={game}
+                account={account}
+                days={days}
+                completed={completed}
+              />
+            ) : null
+          }
           leave={() => {
             back();
             leave();
@@ -215,6 +274,11 @@ function Today({
           <div role="status" className={s.note}>
             {status}
           </div>
+        )}
+        {reminderError && (
+          <p className={s.note}>
+            Не удалось синхронизировать напоминания. Проверь подключение.
+          </p>
         )}
         {feedbackMessage && <p className={s.note}>{feedbackMessage}</p>}
         {profile.message && <p role="status">{profile.message}</p>}
@@ -255,6 +319,7 @@ function Today({
             Новая тренировка
           </button>
         </section>
+        <Dashboard data={game} today={date} />
         <div className={s.heading}>
           <h2>План тренировки</h2>
           <button

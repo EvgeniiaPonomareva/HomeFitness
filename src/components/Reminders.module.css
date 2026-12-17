@@ -1,0 +1,63 @@
+.card {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 14px;
+  margin: 12px 0;
+}
+.card summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 750;
+}
+.card summary small {
+  margin-left: auto;
+  text-align: right;
+}
+.card summary::after {
+  content: "⌄";
+}
+.card[open] summary::after {
+  transform: rotate(180deg);
+}
+.card label {
+  margin: 10px 0;
+  font-size: 14px;
+}
+.card label input[type="time"] {
+  width: 148px;
+  max-width: 100%;
+  flex: none;
+  padding: 8px;
+}
+.card label input[type="checkbox"] {
+  width: 21px;
+  flex: none;
+  min-height: 21px;
+  height: 21px;
+  padding: 0;
+  accent-color: var(--ink);
+}
+.card button {
+  width: 100%;
+  margin-top: 8px;
+}
+.card button:first-of-type {
+  background: var(--lime);
+}
+.card p:empty {
+  display: none;
+}
+@media (max-width: 390px) {
+  .card label:has(input[type="time"]) {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .card label input[type="time"] {
+    width: 100%;
+  }
+}
