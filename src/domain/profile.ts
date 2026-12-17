@@ -44,6 +44,7 @@ export const choices = {
   ],
 };
 export type Profile = {
+  soloId?: number | null;
   goals: string[];
   level: string;
   days: string[];
@@ -105,7 +106,15 @@ export function validProfile(value: unknown): value is Profile {
   if (!value || typeof value !== "object") return false;
   const p = value as Profile;
   if (
-    Object.keys(p).length !== Object.keys(initial).length ||
+    Object.keys(p).some(
+      (key) => key !== "soloId" && !Object.hasOwn(initial, key),
+    ) ||
+    (Object.hasOwn(p, "soloId") &&
+      p.soloId !== null &&
+      (typeof p.soloId !== "number" ||
+        !Number.isInteger(p.soloId) ||
+        p.soloId < 0 ||
+        p.soloId >= 85)) ||
     !Object.keys(initial).every((key) => Object.hasOwn(p, key))
   )
     return false;

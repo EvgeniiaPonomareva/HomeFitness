@@ -1,0 +1,111 @@
+.card,
+.card label,
+.editor form,
+.row,
+.library .results button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.card {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin: 8px 0;
+}
+.card[data-on="true"] {
+  border-color: var(--ink);
+}
+.card label {
+  cursor: pointer;
+  padding: 12px 0 12px 10px;
+}
+.card label span {
+  font-weight: 800;
+  color: var(--ink);
+}
+.card small {
+  display: block;
+  color: var(--muted);
+  font-weight: 500;
+  margin-top: 3px;
+}
+.card label input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--ink);
+  margin: 0;
+  flex: none;
+}
+.builder .card button,
+.editor .row button {
+  width: 42px;
+  margin: 0;
+}
+.builder .action,
+.editor .action {
+  background: var(--ink);
+  color: var(--lime);
+}
+.editor .action {
+  position: sticky;
+  bottom: 0;
+}
+.editor button:disabled,
+.builder button:disabled {
+  opacity: 0.45;
+}
+.editor form button {
+  width: auto;
+  background: var(--lime);
+  padding: 8px;
+  align-self: end;
+}
+.editor h3 {
+  margin: 12px 0;
+  font-size: 17px;
+}
+.row {
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0;
+}
+.row span {
+  flex: 1;
+}
+.editor .row input {
+  width: 60px;
+  margin: 0;
+  padding: 8px 2px;
+}
+.sub {
+  margin: 16px 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: left;
+}
+.results {
+  max-height: 28dvh;
+  overflow: auto;
+  background: white;
+  border-radius: 12px;
+  margin: 8px 0;
+}
+.library .results button {
+  justify-content: flex-start;
+  padding: 6px;
+  margin: 0;
+  font-size: 14px;
+}
+.library .results img {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin: 0;
+}
+.results svg {
+  margin-left: auto;
+  flex: none;
+}

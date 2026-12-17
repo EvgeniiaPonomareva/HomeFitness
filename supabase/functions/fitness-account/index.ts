@@ -1,3 +1,4 @@
+import { validProgram } from "../../../src/domain/solo.ts";
 import { dispatch, publicKey, validEndpoint } from "./push.ts";
 import { validProfile } from "../../../src/domain/profile.ts";
 import postgres from "npm:postgres@3.4.7";
@@ -212,6 +213,29 @@ Deno.serve(async (req) => {
       await sql`select owner_id from homefitness_private.sessions where token_hash=${hash} and expires_at>now()`;
     if (!account) return reply({}, 401);
     const owner = account.owner_id;
+    if (body.action === "programs") {
+      const { exercise, program } = body;
+      if (
+        (exercise !== undefined || program !== undefined) &&
+        (!Number.isInteger(exercise) ||
+          exercise < 0 ||
+          exercise >= 85 ||
+          !validProgram(program))
+      )
+        return reply({}, 400);
+      return await sql.begin(async (tx) => {
+        await tx`set local role authenticated`;
+        await tx`select set_config('homefitness.owner',${owner},true)`;
+        if (program)
+          await tx`insert into homefitness_private.exercise_programs as p(owner_id,exercise,program)
+ values(${owner},${exercise},${JSON.stringify(program)}::text::jsonb)
+ on conflict(owner_id,exercise) do update set program=excluded.program
+ where (p.program->>'version')::integer < (excluded.program->>'version')::integer`;
+        const [row] =
+          await tx`select coalesce(jsonb_object_agg(exercise,program),'{}'::jsonb) as programs from homefitness_private.exercise_programs where owner_id=${owner}`;
+        return reply(row);
+      });
+    }
     if (body.action === "feedback" || body.action === "calendar") {
       const calendar = body.action === "calendar";
       const { done, total, seconds } = body;

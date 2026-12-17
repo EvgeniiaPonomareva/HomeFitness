@@ -1,3 +1,4 @@
+import { catalog } from "../domain/workout";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, ArrowLeft, Check } from "lucide-react";
 import { labels, status, monthDays, type Results } from "../domain/calendar";
@@ -114,7 +115,14 @@ export default function Calendar({
         )}
         {planned && !planned.restDay && !result && (
           <p>
-            {planned.targets.join(" · ") || "Всё тело"} · {profile?.minutes} мин
+            {profile?.soloId != null ? (
+              catalog[profile.soloId].name
+            ) : (
+              <>
+                {planned.targets.join(" · ") || "Всё тело"} · {profile?.minutes}{" "}
+                мин
+              </>
+            )}
           </p>
         )}
         {selected === today && (

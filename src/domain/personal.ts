@@ -26,6 +26,12 @@ export function allowed(name: string, p: Profile) {
   const move = byName.get(name);
   const has = (x: string) => p.limits.includes(x);
   if (
+    name.startsWith("Отжимания ") &&
+    name !== "Отжимания от стены" &&
+    (has("Только стоя") || has("Без упражнений лёжа"))
+  )
+    return false;
+  if (
     onFloor(name) &&
     (!p.gear.includes("Коврик") ||
       has("Только стоя") ||
@@ -102,6 +108,7 @@ function option(name: string, p: Profile, step: number) {
 }
 
 export function equipmentLabel(name: string, p?: Profile, step = 0) {
+  if (name === "Отжимания от опоры") return "Устойчивая опора";
   const gear = byName.get(name)?.gear ?? [];
   const detail = p ? option(name, p, step) : undefined;
   const labels: string[] = gear.map((key) =>
@@ -152,7 +159,12 @@ export function personalize(seed: DailyWorkout, p: Profile, step = 0) {
       state = Math.imul(state ^ ch.charCodeAt(0), 16777619);
     }
     const pool = catalog.filter(
-      (ex) => ex.stage === stage && allowed(ex.name, p),
+      (ex) =>
+        ex.stage === stage &&
+        allowed(ex.name, p) &&
+        (!ex.name.startsWith("Отжимания ") ||
+          ex.name === "Отжимания от стены" ||
+          (ex.name === "Отжимания от пола" && level >= 2)),
     );
     for (let j = pool.length - 1; j > 0; j--) {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0;

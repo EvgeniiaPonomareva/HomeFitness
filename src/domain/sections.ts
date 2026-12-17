@@ -9,18 +9,20 @@ export function searchExercises(
   gear: string,
   focus: string,
 ) {
-  return catalog.filter((ex) => {
-    const equipment = equipmentLabel(ex.name);
-    return (
-      (!stage || ex.stage === stage) &&
-      normalize(ex.name).includes(normalize(query)) &&
-      (!gear ||
-        (gear === "Без инвентаря"
-          ? !equipment
-          : equipment.split(" · ").includes(gear))) &&
-      (!focus || muscles[ex.name]?.includes(focus))
-    );
-  });
+  return catalog
+    .filter((ex) => {
+      const equipment = equipmentLabel(ex.name);
+      return (
+        (!stage || ex.stage === stage) &&
+        normalize(ex.name).includes(normalize(query)) &&
+        (!gear ||
+          (gear === "Без инвентаря"
+            ? !equipment
+            : equipment.split(" · ").includes(gear))) &&
+        (!focus || muscles[ex.name]?.includes(focus))
+      );
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "ru"));
 }
 export function activity(results: Results, ratings: Ratings, today: string) {
   const days = [...new Set([...Object.keys(results), ...Object.keys(ratings)])]

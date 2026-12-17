@@ -1,0 +1,112 @@
+.quick button {
+  width: 100%;
+  justify-content: center;
+  min-height: 46px;
+  border-radius: 16px;
+  margin-top: 8px;
+  font-size: 15px;
+}
+.quick .choose,
+.quick .choice {
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.quick dialog {
+  color: inherit;
+  background: var(--paper);
+  width: min(440px, 94vw);
+  max-height: 90dvh;
+  border: 0;
+  border-radius: 24px;
+  padding: var(--md);
+  text-align: center;
+  overscroll-behavior: contain;
+}
+.quick dialog::backdrop {
+  background: #092b246e;
+}
+.title,
+.fields,
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.title h2 {
+  margin: 0 auto 0 0;
+  font-size: 21px;
+}
+.title button {
+  width: 44px;
+  margin: 0;
+}
+.tabs {
+  margin-bottom: 16px;
+}
+.tabs button[aria-pressed="true"] {
+  background: var(--lime);
+}
+.quick .choice {
+  justify-content: space-between;
+  padding: 0 12px;
+}
+.choice[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.quick .primary {
+  background: var(--ink);
+  color: var(--lime);
+  margin-top: 16px;
+}
+.quick img {
+  display: block;
+  width: min(200px, 28dvh);
+  border-radius: 18px;
+  margin: 14px auto;
+}
+.quick label,
+.quick p {
+  font-size: 14px;
+  color: var(--muted);
+  min-width: 0;
+  flex: 1;
+}
+.quick input,
+.quick select {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  background: white;
+  color: var(--ink);
+  border: 1px solid #becdc6;
+  border-radius: 12px;
+  padding: 10px;
+  box-sizing: border-box;
+}
+.quick input {
+  text-align: center;
+  margin-top: 6px;
+}
+.clock {
+  display: block;
+  font-size: 48px;
+}
+.solo {
+  background: var(--surface);
+  padding: var(--lg);
+  border-radius: 24px;
+  text-align: center;
+}
+.solo h1 {
+  font-size: 24px;
+  margin: 6px 0;
+}
+.solo a {
+  color: var(--ink);
+  display: inline-block;
+  margin-top: 16px;
+  font-size: 14px;
+}
+.solo button:disabled {
+  opacity: 0.5;
+}
