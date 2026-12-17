@@ -1,3 +1,4 @@
+import { Plus, Play } from "lucide-react";
 import { Collection } from "./Rewards";
 import type { Rewards } from "../domain/rewards";
 import { useState } from "react";
@@ -92,31 +93,38 @@ export function Exercises({
         <ul className={s.list}>
           {list.map((ex) => (
             <li key={ex.name}>
-              <ExerciseGuide
-                name={ex.name}
-                equipment={equipmentLabel(ex.name)}
-              />
-              <div className={s.actions}>
-                <button
-                  onClick={() => {
-                    pick(ex);
-                    choose(
-                      Math.max(
-                        0,
-                        blocks.findIndex((x) => x === ex.stage),
-                      ),
-                    );
-                    notify("");
-                  }}
-                >
-                  Добавить в тренировку
-                </button>
-                <button
-                  disabled={!run}
-                  onClick={() => run?.(catalog.indexOf(ex))}
-                >
-                  Выполнить сейчас
-                </button>
+              <div className={s.exercise}>
+                <ExerciseGuide
+                  name={ex.name}
+                  equipment={equipmentLabel(ex.name)}
+                />
+                <div className={s.icons}>
+                  <button
+                    aria-label={"Добавить в тренировку — " + ex.name}
+                    title="Добавить в тренировку"
+                    aria-expanded={picked === ex}
+                    onClick={() => {
+                      pick(picked === ex ? undefined : ex);
+                      choose(
+                        Math.max(
+                          0,
+                          blocks.findIndex((x) => x === ex.stage),
+                        ),
+                      );
+                      notify("");
+                    }}
+                  >
+                    <Plus size={21} />
+                  </button>
+                  <button
+                    aria-label={"Выполнить сейчас — " + ex.name}
+                    title="Выполнить сейчас"
+                    disabled={!run}
+                    onClick={() => run?.(catalog.indexOf(ex))}
+                  >
+                    <Play size={18} fill="currentColor" />
+                  </button>
+                </div>
               </div>
               {picked === ex && (
                 <div className={s.picker}>

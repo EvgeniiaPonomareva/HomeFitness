@@ -143,3 +143,33 @@
     grid-row: 2;
   }
 }
+.exercise {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sm);
+}
+.icons {
+  display: flex;
+  gap: var(--xs);
+}
+.icons button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  justify-content: center;
+  background: var(--paper);
+  padding: 0;
+}
+.icons button:last-child {
+  background: var(--lime);
+}
+.icons button:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 359px) {
+  .icons {
+    flex-direction: column;
+    padding: var(--xs) 0;
+  }
+}
