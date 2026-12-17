@@ -59,13 +59,15 @@ button.row {
   object-fit: contain;
 }
 .popup h2 {
-  margin: 0 36px 16px 0;
+  margin: 0 40px var(--md) 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
   font-size: 21px;
 }
 .popup button {
   position: absolute;
   top: 14px;
-  right: 12px;
+  right: var(--sm);
   padding: 12px;
 }
 .popup p {
