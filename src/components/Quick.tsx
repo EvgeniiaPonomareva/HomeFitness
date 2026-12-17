@@ -1,3 +1,4 @@
+import Assessment from "./Assessment";
 import Builder from "./Builder";
 import { useEffect, useRef, useState } from "react";
 import { X, ListFilter, Play } from "lucide-react";
@@ -35,7 +36,7 @@ type Props = {
 export default function Quick(props: Props) {
   const progress = usePrograms(props.account);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [open, set] = useState<"blocks" | "solo" | null>(null);
+  const [open, set] = useState<"blocks" | "solo" | "test" | null>(null);
   const id = props.profile?.soloId;
   const selected = id == null ? undefined : catalog[id];
   const goal =
@@ -49,6 +50,17 @@ export default function Quick(props: Props) {
   }>();
   const { enable, signal } = useSignals(!!attempt);
 
+  function launchSolo(test: boolean) {
+    if (!goal || id == null) return;
+    if (props.profile?.sound !== false) enable();
+    start({
+      goal,
+      version: progress.programs?.[id]?.version ?? 0,
+      began: Date.now(),
+    });
+    set(test ? "test" : "solo");
+    dialog.current?.showModal();
+  }
   return (
     <div className={s.quick}>
       {selected && goal && (
@@ -67,33 +79,47 @@ export default function Quick(props: Props) {
             }
             alt={selected.name}
           />
-          {progress.programs && (
-            <>
-              <strong>
-                {goal.target.sets} × {dose(goal)}
-              </strong>
-              <p>Отдых между подходами · {goal.target.rest} сек</p>
-              <p>{equipmentLabel(selected.name, props.profile)}</p>
-            </>
-          )}
+          {progress.programs &&
+            (goal.maximum ? (
+              <>
+                <strong>
+                  {goal.target.sets} × {dose(goal)}
+                </strong>
+                {goal.target.sets > 1 && (
+                  <p>Отдых между подходами · {goal.target.rest} сек</p>
+                )}
+                <p>
+                  Пробный результат · {goal.maximum}{" "}
+                  {goal.timed ? "сек" : "повт."}
+                  {goal.side ? " на сторону" : ""}
+                </p>
+              </>
+            ) : (
+              <>
+                <strong>Сначала один пробный подход</strong>
+                <p>
+                  {goal.timed
+                    ? "Секундомер измерит время."
+                    : "Введи число повторений после подхода."}{" "}
+                  По результату подберём нагрузку.
+                </p>
+              </>
+            ))}
+          <p>{equipmentLabel(selected.name, props.profile)}</p>
           {progress.message && <p>{progress.message}</p>}
           <button
             className={s.primary}
             disabled={!progress.programs}
-            onClick={() => {
-              if (props.profile?.sound !== false) enable();
-              start({
-                goal,
-                version: progress.programs?.[id!]?.version ?? 0,
-                began: Date.now(),
-              });
-              set("solo");
-              dialog.current?.showModal();
-            }}
+            onClick={() => launchSolo(!goal.maximum)}
           >
             <Play size={18} />
-            Начать упражнение
+            {goal.maximum ? "Начать упражнение" : "Пробный подход"}
           </button>
+          {goal.maximum && (
+            <button onClick={() => launchSolo(true)}>
+              Повторить пробный подход
+            </button>
+          )}
           <a href="#profile">Изменить в профиле</a>
         </section>
       )}
@@ -109,7 +135,7 @@ export default function Quick(props: Props) {
       </button>
       <dialog
         aria-label={
-          open === "solo" ? selected?.name : "Собрать свою тренировку"
+          open !== "blocks" ? selected?.name : "Собрать свою тренировку"
         }
         ref={dialog}
         onCancel={(e) => {
@@ -145,6 +171,25 @@ export default function Quick(props: Props) {
               }}
             />
           </>
+        )}
+        {open === "test" && selected && attempt && id != null && (
+          <Assessment
+            goal={attempt.goal}
+            name={selected.name}
+            version={attempt.version}
+            signal={() => {
+              if (props.profile?.sound !== false) signal("start");
+            }}
+            close={() => dialog.current?.close()}
+            save={async (program, seconds) => {
+              await progress.save(id, program);
+              await props.calendar.save(props.plan.date, {
+                done: 1,
+                total: 1,
+                seconds,
+              });
+            }}
+          />
         )}
         {open === "solo" && selected && attempt && (
           <SoloSession
@@ -299,6 +344,7 @@ function SoloSession({
               try {
                 await progress.save(id, {
                   ...adjust(goal, actual, r),
+                  maximum: goal.maximum,
                   actual,
                   version: attempt.version + 1,
                 });

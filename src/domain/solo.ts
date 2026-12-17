@@ -1,5 +1,9 @@
 export type Target = { sets: number; reps: number; rest: number; base: number };
-export type Program = Target & { actual: number[]; version: number };
+export type Program = Target & {
+  actual: number[];
+  version: number;
+  maximum?: number;
+};
 export type Programs = Record<number, Program>;
 function within(value: number, min: number, max: number) {
   return Number.isInteger(value) && value >= min && value <= max;
@@ -7,15 +11,16 @@ function within(value: number, min: number, max: number) {
 export function validProgram(p: Program) {
   return (
     !!p &&
-    Object.keys(p).length === 6 &&
+    Object.keys(p).length === (Object.hasOwn(p, "maximum") ? 7 : 6) &&
+    (!Object.hasOwn(p, "maximum") || within(p.maximum!, 1, 3600)) &&
     within(p.sets, 1, 10) &&
-    within(p.reps, 1, 100) &&
+    within(p.reps, 1, p.maximum ?? 100) &&
     within(p.rest, 0, 300) &&
     within(p.base, 1, p.reps) &&
     p.reps <= p.base + 2 &&
     Array.isArray(p.actual) &&
-    within(p.actual.length, 1, 10) &&
-    p.actual.every((x) => within(x, 1, 100)) &&
+    within(p.actual.length, p.maximum ? 0 : 1, 10) &&
+    p.actual.every((x) => within(x, 1, p.maximum ?? 100)) &&
     within(p.version, 1, 2147483647)
   );
 }

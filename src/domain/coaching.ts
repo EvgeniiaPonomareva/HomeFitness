@@ -25,47 +25,57 @@ export function prescription(ex: Exercise, profile: Profile, saved?: Program) {
   const loaded = move?.gear.some((g) =>
     ["db", "bell", "band", "ankle"].includes(g),
   );
-  const unilateral =
-    side || ["Выпады назад", "Птица-собака", "Мёртвый жук"].includes(ex.name);
-  const endurance = profile.goals.includes("Повысить выносливость");
-  const start = mobility
-    ? [20, 25, 30, 35]
-    : hang
-      ? [5, 5, 8, 10]
-      : timed
-        ? [8, 12, 15, 20]
-        : demanding
-          ? [2, 4, 6, 8]
-          : unilateral
-            ? [4, 5, 6, 8]
-            : loaded
-              ? [5, 6, 8, 10]
-              : [6, 8, 10, 12];
   const rest = mobility ? 30 : demanding ? 90 : loaded ? 75 : 60;
-  const ceiling = mobility
-    ? 45
-    : hang
-      ? 20
-      : timed
-        ? 30
-        : demanding || unilateral
-          ? 10
-          : endurance
-            ? 15
-            : 12;
   const maxSets = mobility ? 2 : level < 2 ? 3 : 4;
-  const minimum = timed ? 5 : 1;
-  const reps = Math.max(
-    minimum,
-    Math.min(ceiling, saved?.reps ?? start[level]),
-  );
+  const maximum = saved?.maximum;
+  const minimum = 1;
+  const ceiling = maximum ?? 1;
+  // Untested profiles and old hand-entered plans start with one assessment.
+  const reps = maximum
+    ? Math.max(minimum, Math.min(ceiling, saved!.reps))
+    : minimum;
   const target: Target = {
-    sets: Math.min(maxSets, saved?.sets ?? (mobility ? 1 : level < 2 ? 2 : 3)),
+    sets: maximum ? Math.min(maxSets, saved!.sets) : 1,
     reps,
     base: reps,
-    rest: Math.max(rest, Math.min(rest + 30, saved?.rest ?? rest)),
+    rest: maximum ? Math.max(rest, Math.min(rest + 30, saved!.rest)) : rest,
   };
-  return { target, side, timed, ceiling, maxSets, minimum, rest };
+  return {
+    target,
+    side,
+    timed,
+    ceiling,
+    maxSets,
+    minimum,
+    rest,
+    maximum,
+    mobility,
+  };
+}
+export function assess(
+  plan: Prescription,
+  maximum: number,
+  version: number,
+): Program {
+  if (
+    !Number.isInteger(maximum) ||
+    maximum < 1 ||
+    maximum > (plan.timed ? 3600 : 1000)
+  )
+    throw new RangeError("Некорректный результат");
+  const low = plan.timed ? 10 : 4;
+  const high = plan.timed ? 45 : 15;
+  const sets = plan.mobility || maximum < low ? 1 : maximum < high ? 2 : 3;
+  const reps = Math.max(1, Math.floor(maximum * 0.75));
+  return {
+    maximum,
+    sets: Math.min(plan.maxSets, sets),
+    reps,
+    base: reps,
+    rest: plan.rest,
+    actual: [],
+    version: version + 1,
+  };
 }
 export type Prescription = ReturnType<typeof prescription>;
 export function adjust(
@@ -83,12 +93,14 @@ export function adjust(
     else sets = Math.max(1, sets - 1);
   } else if (rating === 1 && achieved(t, actual)) {
     if (rest > plan.rest) rest -= Math.min(15, rest - plan.rest);
-    else if (reps < ceiling) reps = Math.min(ceiling, reps + step);
-    else if (sets < maxSets) {
+    else if (
+      sets < maxSets &&
+      reps >= Math.max(1, Math.floor(ceiling * 0.75))
+    ) {
       // Redistribute the existing volume before adding another full set.
       reps = Math.ceil((sets * reps + 1) / (sets + 1));
       sets++;
-    }
+    } else if (reps < ceiling) reps = Math.min(ceiling, reps + step);
   }
   return { sets, reps, rest, base: reps };
 }
