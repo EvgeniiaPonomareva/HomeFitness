@@ -4,7 +4,8 @@ import { loadStep, prescribe, type Ratings } from "../domain/progress";
 import { personalize, equipmentLabel } from "../domain/personal";
 import Profile from "./Profile";
 import { useProfile } from "../data/profile";
-import { UserRound } from "lucide-react";
+import Navigation from "./Navigation";
+import { Exercises, Progress } from "./Sections";
 import Player from "./Player";
 import { sequence, clock, remaining, start } from "../domain/timer";
 import {
@@ -150,169 +151,187 @@ function Today({
     setRoute("");
     window.scrollTo(0, 0);
   }
-  if (route === "#calendar") {
-    if (!profile.ready || profile.busy) return <p>Загрузка календаря…</p>;
+  return (
+    <div className={s.shell}>
+      {content()}
+      <Navigation route={route} />
+    </div>
+  );
+  function content() {
+    if (route === "#exercises") return <Exercises />;
+    if (route === "#progress")
+      return (
+        <Progress
+          today={date}
+          ratings={ratings}
+          results={calendar.results}
+          message={[calendar.message, feedbackMessage]
+            .filter(Boolean)
+            .join(" ")}
+        />
+      );
+    if (route === "#calendar") {
+      if (!profile.ready || profile.busy) return <p>Загрузка календаря…</p>;
+      return (
+        <Calendar
+          today={date}
+          ratings={ratings}
+          results={calendar.results}
+          profile={profile.settings}
+          message={calendar.message}
+          back={back}
+        />
+      );
+    }
+    if (route === "#profile") {
+      if (!profile.ready || profile.busy) return <p>Загрузка профиля…</p>;
+      return (
+        <Profile
+          leave={() => {
+            back();
+            leave();
+          }}
+          {...profile}
+          guest={!account}
+          back={back}
+        />
+      );
+    }
+    if (!seed || !profile.ready || profile.busy)
+      return <p>Загрузка тренировки…</p>;
+    const step = loadStep(ratings, date);
+    const custom = profile.settings
+      ? personalize(seed, profile.settings, step)
+      : null;
+    const plan: DailyWorkout = prescribe(custom?.plan ?? seed, step);
+    const all = plan.blocks.flatMap((b) => b.exercises);
     return (
-      <Calendar
-        today={date}
-        ratings={ratings}
-        results={calendar.results}
-        profile={profile.settings}
-        message={calendar.message}
-        back={back}
-      />
+      <main className={s.page}>
+        <header>
+          <img src={import.meta.env.BASE_URL + "icon.svg"} width="38" alt="" />
+          HomeFitness
+        </header>
+        {account && (
+          <div role="status" className={s.note}>
+            {status}
+          </div>
+        )}
+        {feedbackMessage && <p className={s.note}>{feedbackMessage}</p>}
+        {profile.message && <p role="status">{profile.message}</p>}
+        {failed && (
+          <p role="status">Не удалось сохранить план на устройстве.</p>
+        )}
+        <section className={s.hero}>
+          <time dateTime={plan.date}>
+            <CalendarDays size={16} />
+            {new Date(plan.date + "T12:00").toLocaleDateString("ru", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })}
+          </time>
+          <h1>{custom?.restDay ? "День отдыха" : "Тренировка дня"}</h1>
+          {custom?.restDay && (
+            <p>Следующее занятие — {custom.next}. Можно начать сегодня.</p>
+          )}
+          <div>
+            <Clock3 size={19} />
+            {clock(
+              remaining(sequence(all, profile.settings?.rest), start(0)),
+            )}{" "}
+            <Layers size={19} />
+            {all.length} интервалов
+          </div>
+          <button
+            onClick={() =>
+              launch(plan, profile.settings?.rest, profile.settings?.sound)
+            }
+          >
+            <Play size={19} />
+            Начать тренировку
+          </button>
+          <button className={s.shuffle} disabled={busy} onClick={regenerate}>
+            <Shuffle size={19} />
+            Новая тренировка
+          </button>
+        </section>
+        <div className={s.heading}>
+          <h2>План тренировки</h2>
+          <button
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? "Свернуть" : "Развернуть"} всё <ChevronDown size={16} />
+          </button>
+        </div>
+        <p className={s.note}>
+          {custom
+            ? "Паузы уже включены во время блоков."
+            : "Время блоков указано без пауз."}
+        </p>
+        <div className={s.grid} aria-live="polite">
+          {plan.blocks.map(({ stage, exercises }, i) => {
+            const Icon = icons[i];
+            return (
+              <section key={stage}>
+                <h3>
+                  <span>
+                    <Icon size={22} />
+                  </span>
+                  {stage}
+                  <small>
+                    {custom
+                      ? clock(custom.budgets[i])
+                      : duration(exercises) + " мин"}
+                  </small>
+                </h3>
+                {i === 2 && custom && (
+                  <aside className={s.focus}>
+                    <strong>
+                      {custom.missed.length
+                        ? custom.primary.join(" · ")
+                        : custom.targets.join(" · ") || "Всё тело"}
+                    </strong>
+                    {custom.missed.map((group) => (
+                      <p key={group}>
+                        Для группы «{group}» пока нет подходящих упражнений.
+                      </p>
+                    ))}
+                    {custom.names.length === 1 && (
+                      <p>
+                        В этом блоке повторяется одно упражнение. При усталости
+                        заверши блок раньше.
+                      </p>
+                    )}
+                  </aside>
+                )}
+                {i === 2 && step !== 0 && (
+                  <p className={s.note}>
+                    Нагрузка {step > 0 ? "+" : ""}
+                    {step}
+                  </p>
+                )}
+                {expanded && (
+                  <ol>
+                    {exercises.map((ex, j) => (
+                      <li key={j}>
+                        <ExerciseGuide
+                          {...ex}
+                          equipment={equipmentLabel(
+                            ex.name,
+                            profile.settings,
+                            step,
+                          )}
+                        />
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      </main>
     );
   }
-  if (route === "#profile") {
-    if (!profile.ready || profile.busy) return <p>Загрузка профиля…</p>;
-    return <Profile {...profile} guest={!account} back={back} />;
-  }
-  if (!seed || !profile.ready || profile.busy)
-    return <p>Загрузка тренировки…</p>;
-  const step = loadStep(ratings, date);
-  const custom = profile.settings
-    ? personalize(seed, profile.settings, step)
-    : null;
-  const plan: DailyWorkout = prescribe(custom?.plan ?? seed, step);
-  const all = plan.blocks.flatMap((b) => b.exercises);
-  return (
-    <main className={s.page}>
-      <header>
-        <img src={import.meta.env.BASE_URL + "icon.svg"} width="38" alt="" />
-        HomeFitness
-        <a href="#profile" className={s.profile} aria-label="Профиль">
-          <UserRound size={20} />
-          <span>Профиль</span>
-        </a>
-        {account ? (
-          <button className={s.entry} onClick={leave}>
-            Выйти
-          </button>
-        ) : (
-          <a className={s.entry} href="#login">
-            Войти
-          </a>
-        )}
-      </header>
-      {account && (
-        <div role="status" className={s.note}>
-          {status}
-        </div>
-      )}
-      {feedbackMessage && <p className={s.note}>{feedbackMessage}</p>}
-      {profile.message && <p role="status">{profile.message}</p>}
-      {failed && <p role="status">Не удалось сохранить план на устройстве.</p>}
-      <a href="#calendar" className={s.calendar}>
-        <CalendarDays size={19} />
-        Календарь тренировок <ChevronDown size={16} />
-      </a>
-      <section className={s.hero}>
-        <time dateTime={plan.date}>
-          <CalendarDays size={16} />
-          {new Date(plan.date + "T12:00").toLocaleDateString("ru", {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-          })}
-        </time>
-        <h1>{custom?.restDay ? "День отдыха" : "Тренировка дня"}</h1>
-        {custom?.restDay && (
-          <p>Следующее занятие — {custom.next}. Можно начать сегодня.</p>
-        )}
-        <div>
-          <Clock3 size={19} />
-          {clock(
-            remaining(sequence(all, profile.settings?.rest), start(0)),
-          )}{" "}
-          <Layers size={19} />
-          {all.length} интервалов
-        </div>
-        <button
-          onClick={() =>
-            launch(plan, profile.settings?.rest, profile.settings?.sound)
-          }
-        >
-          <Play size={19} />
-          Начать тренировку
-        </button>
-        <button className={s.shuffle} disabled={busy} onClick={regenerate}>
-          <Shuffle size={19} />
-          Новая тренировка
-        </button>
-      </section>
-      <div className={s.heading}>
-        <h2>План тренировки</h2>
-        <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? "Свернуть" : "Развернуть"} всё <ChevronDown size={16} />
-        </button>
-      </div>
-      <p className={s.note}>
-        {custom
-          ? "Паузы уже включены во время блоков."
-          : "Время блоков указано без пауз."}
-      </p>
-      <div className={s.grid} aria-live="polite">
-        {plan.blocks.map(({ stage, exercises }, i) => {
-          const Icon = icons[i];
-          return (
-            <section key={stage}>
-              <h3>
-                <span>
-                  <Icon size={22} />
-                </span>
-                {stage}
-                <small>
-                  {custom
-                    ? clock(custom.budgets[i])
-                    : duration(exercises) + " мин"}
-                </small>
-              </h3>
-              {i === 2 && custom && (
-                <aside className={s.focus}>
-                  <strong>
-                    {custom.missed.length
-                      ? custom.primary.join(" · ")
-                      : custom.targets.join(" · ") || "Всё тело"}
-                  </strong>
-                  {custom.missed.map((group) => (
-                    <p key={group}>
-                      Для группы «{group}» пока нет подходящих упражнений.
-                    </p>
-                  ))}
-                  {custom.names.length === 1 && (
-                    <p>
-                      В этом блоке повторяется одно упражнение. При усталости
-                      заверши блок раньше.
-                    </p>
-                  )}
-                </aside>
-              )}
-              {i === 2 && step !== 0 && (
-                <p className={s.note}>
-                  Нагрузка {step > 0 ? "+" : ""}
-                  {step}
-                </p>
-              )}
-              {expanded && (
-                <ol>
-                  {exercises.map((ex, j) => (
-                    <li key={j}>
-                      <ExerciseGuide
-                        {...ex}
-                        equipment={equipmentLabel(
-                          ex.name,
-                          profile.settings,
-                          step,
-                        )}
-                      />
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </section>
-          );
-        })}
-      </div>
-    </main>
-  );
 }
