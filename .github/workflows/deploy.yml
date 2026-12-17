@@ -2,7 +2,7 @@ name: Deploy HomeFitness to GitHub Pages
 
 on:
   push:
-    branches: [main, codex/daily-workout]
+    branches: [main, 'codex/*']
   workflow_dispatch:
 
 permissions:
@@ -18,31 +18,44 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: codex/daily-workout
-          persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
           ref: main
-          path: stable
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - name: Build and verify main
-        working-directory: stable
+      - name: Build main and branch previews
+        shell: bash
         run: |
-          npm ci
-          npm test
-          # Until main includes stable mode, adapt the original fixed PWA base.
-          sed -i 's|^const base = "/HomeFitness/";$|const base = "/HomeFitness/main/";|' vite.config.ts
-          npm run build -- --mode stable
-          node -e "const m = JSON.parse(require('fs').readFileSync('dist/manifest.webmanifest')); if (m.scope !== '/HomeFitness/main/' || m.start_url !== m.scope) throw Error('Wrong main scope')"
-          git rev-parse HEAD > dist/revision.txt
-          mv dist ../dist/main
+          build_site() {
+            local branch="$1" revision="$2" base="/HomeFitness/"
+            if [[ "$branch" != main ]]; then
+              export HF_PREVIEW_BRANCH="$branch"
+              base="$base$branch/"
+            else
+              # Support the old main worker until this workflow is merged.
+              if ! grep -q navigateFallbackDenylist vite.config.ts; then
+                sed -i '/workbox: {/a\        navigateFallbackDenylist: [new RegExp("^/HomeFitness/codex/")],' vite.config.ts
+              fi
+            fi
+            npm ci
+            npm test
+            npm run build
+            node -e "const m = JSON.parse(require('fs').readFileSync('dist/manifest.webmanifest')); if (m.scope !== process.argv[1] || m.start_url !== m.scope) throw Error('Wrong PWA scope')" "$base"
+            echo "$revision" > dist/revision.txt
+          }
+
+          build_site main "$(git rev-parse HEAD)"
+          mkdir -p dist/codex
+          while read -r branch; do
+            [[ "$branch" =~ ^codex/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ ]] || continue
+            revision=$(git rev-parse "refs/remotes/origin/$branch")
+            preview=$(mktemp -d)
+            git archive "$revision" | tar -x -C "$preview"
+            (cd "$preview"; build_site "$branch" "$revision")
+            mv "$preview/dist" "dist/$branch"
+          done < <(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin/codex/)
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

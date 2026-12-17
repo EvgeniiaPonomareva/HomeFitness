@@ -1,11 +1,14 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
-export default defineConfig(({ mode }) => {
-const stable = mode === "stable";
-const base = stable ? "/HomeFitness/main/" : "/HomeFitness/";
-return {
+const branch = loadEnv("production", ".", "HF_").HF_PREVIEW_BRANCH;
+if (branch && !/^codex\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(branch)) {
+  throw new Error("Invalid preview branch");
+}
+const base = branch ? `/HomeFitness/${branch}/` : "/HomeFitness/";
+
+export default defineConfig({
   base,
   plugins: [
     react(),
@@ -23,11 +26,10 @@ return {
         icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml" }],
       },
       workbox: {
-        navigateFallbackDenylist: stable ? [] : [/^\/HomeFitness\/main(?:\/|$)/],
+        navigateFallbackDenylist: branch ? [] : [/^\/HomeFitness\/codex\//],
         importScripts: ["reminders.js"],
         globPatterns: ["**/*.{html,js,css,svg,webp,woff2}"],
       },
     }),
   ],
-};
 });
