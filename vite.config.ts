@@ -2,9 +2,10 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
-const base = "/HomeFitness/";
-
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+const stable = mode === "stable";
+const base = stable ? "/HomeFitness/main/" : "/HomeFitness/";
+return {
   base,
   plugins: [
     react(),
@@ -22,9 +23,11 @@ export default defineConfig({
         icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml" }],
       },
       workbox: {
+        navigateFallbackDenylist: stable ? [] : [/^\/HomeFitness\/main(?:\/|$)/],
         importScripts: ["reminders.js"],
         globPatterns: ["**/*.{html,js,css,svg,webp,woff2}"],
       },
     }),
   ],
+};
 });

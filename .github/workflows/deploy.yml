@@ -2,7 +2,8 @@ name: Deploy HomeFitness to GitHub Pages
 
 on:
   push:
-    branches: [codex/daily-workout]
+    branches: [main, codex/daily-workout]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,6 +18,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: codex/daily-workout
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          path: stable
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -25,6 +32,17 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Build and verify main
+        working-directory: stable
+        run: |
+          npm ci
+          npm test
+          # Until main includes stable mode, adapt the original fixed PWA base.
+          sed -i 's|^const base = "/HomeFitness/";$|const base = "/HomeFitness/main/";|' vite.config.ts
+          npm run build -- --mode stable
+          node -e "const m = JSON.parse(require('fs').readFileSync('dist/manifest.webmanifest')); if (m.scope !== '/HomeFitness/main/' || m.start_url !== m.scope) throw Error('Wrong main scope')"
+          git rev-parse HEAD > dist/revision.txt
+          mv dist ../dist/main
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
