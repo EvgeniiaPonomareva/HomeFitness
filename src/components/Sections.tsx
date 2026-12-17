@@ -1,3 +1,5 @@
+import { Collection } from "./Rewards";
+import type { Rewards } from "../domain/rewards";
 import { useState } from "react";
 import { choices } from "../domain/profile";
 import { stages } from "../domain/workout";
@@ -90,11 +92,13 @@ export function Exercises() {
 }
 const signed = (n: number) => (n > 0 ? "+" + n : String(n));
 export function Progress({
+  game,
   results,
   ratings,
   today,
   message,
 }: {
+  game: Rewards;
   results: Results;
   ratings: Ratings;
   today: string;
@@ -120,6 +124,7 @@ export function Progress({
         начального уровня.
       </p>
       {message && <p role="status">{message}</p>}
+      <Collection data={game} />
       <h2>История по дням</h2>
       {!days.length ? (
         <div className={s.empty}>

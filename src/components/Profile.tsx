@@ -79,6 +79,7 @@ function Weights({
   );
 }
 export default function Profile({
+  reminders,
   leave,
   settings,
   back,
@@ -88,6 +89,7 @@ export default function Profile({
   reload,
   guest,
 }: {
+  reminders: React.ReactNode;
   leave: () => void;
   settings?: Settings;
   back: () => void;
@@ -222,6 +224,10 @@ export default function Profile({
           ][step]
         }
       </p>
+      {step === 6 &&
+        (reminders ?? (
+          <p>После сохранения профиля здесь можно включить напоминания.</p>
+        ))}
       {message && (
         <aside>
           {message}

@@ -1,3 +1,4 @@
+import { dispatch, publicKey, validEndpoint } from "./push.ts";
 import { validProfile } from "../../../src/domain/profile.ts";
 import postgres from "npm:postgres@3.4.7";
 import { timingSafeEqual } from "node:crypto";
@@ -130,6 +131,71 @@ Deno.serve(async (req) => {
     return reply({}, 400);
   try {
     const body = await req.json();
+    if (body.action === "dispatch")
+      return reply({}, (await dispatch(sql, body.ticket)) ? 200 : 403);
+    if (body.action === "pushKey") return reply({ key: await publicKey(sql) });
+    if (body.action === "reminder") {
+      const { device, endpoint, zone, times, days, completed } = body;
+      if (
+        typeof device !== "string" ||
+        !/^[a-f0-9]{64}$/.test(device) ||
+        !validEndpoint(endpoint)
+      )
+        return reply({}, 400);
+      const id = await digest(device);
+      if (body.disable === true) {
+        await sql`delete from homefitness_private.reminders where device=${id} and endpoint=${endpoint}`;
+        return reply({});
+      }
+      if (
+        !(await allowed(
+          "push:" +
+            (req.headers.get("x-forwarded-for")?.split(",")[0] ?? "unknown"),
+          100,
+        ))
+      )
+        return reply({}, 429);
+      let owner = null;
+      if (body.session !== undefined) {
+        if (typeof body.session !== "string") return reply({}, 401);
+        const [account] =
+          await sql`select owner_id from homefitness_private.sessions where token_hash=${await digest(body.session)} and expires_at>now()`;
+        if (!account) return reply({}, 401);
+        owner = account.owner_id;
+      }
+      if (
+        !Array.isArray(times) ||
+        times.length < 1 ||
+        times.length > 2 ||
+        !times.every(
+          (t) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t),
+        ) ||
+        (times.length === 2 && times[1] <= times[0]) ||
+        !Array.isArray(days) ||
+        days.length < 1 ||
+        days.length > 7 ||
+        !days.every((d) =>
+          ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].includes(d),
+        ) ||
+        typeof zone !== "string" ||
+        !(await sql`select 1 from pg_timezone_names where name=${zone}`)
+          .length ||
+        (completed != null &&
+          (typeof completed !== "string" ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(completed) ||
+            !Number.isFinite(Date.parse(completed)) ||
+            new Date(completed).toISOString().slice(0, 10) !== completed))
+      )
+        return reply({}, 400);
+      const rows =
+        await sql`insert into homefitness_private.reminders as r(endpoint,device,owner_id,zone,times,days,completed)
+       values(${endpoint},${id},${owner},${zone},${sql.array(times)}::text[],${sql.array(days)}::text[],${completed ?? null})
+       on conflict(endpoint) do update set owner_id=excluded.owner_id,zone=excluded.zone,times=excluded.times,days=excluded.days,
+       completed=case when r.owner_id is not distinct from excluded.owner_id then greatest(r.completed,excluded.completed) else excluded.completed end
+       where r.device=excluded.device returning 1`;
+      return reply({}, rows.length ? 200 : 409);
+    }
+
     if (["login", "register", "recover"].includes(body.action))
       return await authenticate(body, req);
     if (
