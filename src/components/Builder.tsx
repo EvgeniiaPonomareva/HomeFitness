@@ -2,7 +2,8 @@ import { useState } from "react";
 import { ChevronRight, Plus, X, ArrowLeft } from "lucide-react";
 import type { DailyWorkout, Exercise } from "../domain/workout";
 import { searchExercises } from "../domain/sections";
-import { allowed } from "../domain/personal";
+import { repetitions } from "../domain/progress";
+import { allowed, orderBlock } from "../domain/personal";
 import type { Profile } from "../domain/profile";
 import { clock, sequence, remaining, start } from "../domain/timer";
 import { workTime, distribute } from "../domain/builder";
@@ -20,7 +21,13 @@ export function Library({
 }) {
   const [query, search] = useState("");
   const items = searchExercises(query, stage, "", "").filter(
-    (ex) => !profile || allowed(ex.name, profile),
+    (ex) =>
+      (stage ||
+        (ex.stage !== "Зарядка" &&
+          !["Мягкие повороты головы", "Спокойное дыхание стоя"].includes(
+            ex.name,
+          ))) &&
+      (!profile || allowed(ex.name, profile)),
   );
   return (
     <div className={s.library}>
@@ -77,13 +84,21 @@ export default function Builder({
   if (editing !== null) {
     const { stage, exercises: list } = draft[editing];
     const update = (exercises: Exercise[]) =>
-      set(draft.map((b, i) => (i === editing ? { stage, exercises } : b)));
+      set(
+        draft.map((b, i) =>
+          i === editing ? { stage, exercises: orderBlock(exercises) } : b,
+        ),
+      );
     const time = workTime(list);
     const valid =
       list.length > 0 &&
       list.every(
         (ex) =>
-          Number.isInteger(ex.seconds) && ex.seconds > 0 && ex.seconds <= 120,
+          (ex.reps === undefined ||
+            (Number.isInteger(ex.reps) && ex.reps > 0 && ex.reps <= 100)) &&
+          Number.isInteger(ex.seconds) &&
+          ex.seconds > 0 &&
+          ex.seconds <= 120,
       );
     return (
       <div className={s.editor}>
@@ -95,71 +110,92 @@ export default function Builder({
         </h3>
         {list.length > 0 && (
           <>
-            <p>
-              Время работы без отдыха. Распределить поровну между упражнениями
-            </p>
-            <form
-              key={time}
-              onSubmit={(e) => {
-                e.preventDefault();
-                const data = new FormData(e.currentTarget);
-                const next = distribute(
-                  list,
-                  Number(data.get("minutes")) * 60 +
-                    Number(data.get("seconds")),
-                );
-                if (next) update(next);
-                else
-                  window.alert(
-                    "Для этого количества упражнений выберите от " +
-                      clock(list.length) +
-                      " до " +
-                      clock(120 * list.length),
-                  );
-              }}
-            >
-              <label>
-                Мин
-                <input
-                  required
-                  name="minutes"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  defaultValue={Math.floor(time / 60)}
-                />
-              </label>
-              <label>
-                Сек
-                <input
-                  required
-                  name="seconds"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={59}
-                  defaultValue={time % 60}
-                />
-              </label>
-              <button>Применить</button>
-            </form>
-            <div className={s.sub}>Порядок выполнения · 1–120 сек</div>
+            {stage === "Заминка" && (
+              <>
+                <p>
+                  Время работы без отдыха. Распределить поровну между
+                  упражнениями
+                </p>
+                <form
+                  key={time}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const data = new FormData(e.currentTarget);
+                    const next = distribute(
+                      list,
+                      Number(data.get("minutes")) * 60 +
+                        Number(data.get("seconds")),
+                    );
+                    if (next) update(next);
+                    else
+                      window.alert(
+                        "Для этого количества упражнений выберите от " +
+                          clock(list.length) +
+                          " до " +
+                          clock(120 * list.length),
+                      );
+                  }}
+                >
+                  <label>
+                    Мин
+                    <input
+                      required
+                      name="minutes"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      defaultValue={Math.floor(time / 60)}
+                    />
+                  </label>
+                  <label>
+                    Сек
+                    <input
+                      required
+                      name="seconds"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={59}
+                      defaultValue={time % 60}
+                    />
+                  </label>
+                  <button>Применить</button>
+                </form>
+              </>
+            )}
+            <div className={s.sub}>
+              {stage === "Разминка"
+                ? "Без пауз · по 30 секунд"
+                : "Порядок выполнения"}
+            </div>
             {list.map((ex, i) => (
               <div className={s.row} key={i}>
                 <span>
-                  {i + 1}. {ex.name}
+                  {i + 1}. {ex.name} · {ex.reps !== undefined ? "повт." : "сек"}
                 </span>
                 <input
                   type="number"
                   min={1}
-                  max={120}
+                  disabled={stage === "Разминка"}
+                  max={ex.reps !== undefined ? 100 : 120}
                   inputMode="numeric"
-                  aria-label={ex.name + ", секунд"}
-                  value={ex.seconds || ""}
+                  aria-label={ex.name + (ex.reps ? ", повторений" : ", секунд")}
+                  value={(ex.reps ?? ex.seconds) || ""}
                   onChange={(e) =>
                     update(
                       list.map((x, j) =>
-                        i === j ? { ...x, seconds: Number(e.target.value) } : x,
+                        i === j
+                          ? x.reps !== undefined
+                            ? {
+                                ...x,
+                                reps: Number(e.target.value),
+                                seconds: Math.min(
+                                  120,
+                                  Number(e.target.value) * 5,
+                                ),
+                              }
+                            : { ...x, seconds: Number(e.target.value) }
+                          : x,
                       ),
                     )
                   }
@@ -180,7 +216,16 @@ export default function Builder({
           <Library
             profile={profile}
             stage={stage}
-            pick={(ex) => update([...list, ex])}
+            pick={(ex) =>
+              update([
+                ...list,
+                {
+                  ...ex,
+                  seconds: stage === "Разминка" ? 30 : ex.seconds,
+                  reps: repetitions(ex, 0),
+                },
+              ])
+            }
           />
         ) : (
           <p>В блоке уже 100 упражнений</p>
@@ -224,7 +269,7 @@ export default function Builder({
           </button>
         </div>
       ))}
-      <p>Всего с отдыхом и переходами · {clock(total)}</p>
+      <p>С отдыхом и переходами ≈ {clock(total)}</p>
       <button
         className={s.action}
         disabled={
@@ -234,6 +279,10 @@ export default function Builder({
               !b.exercises.length ||
               b.exercises.some(
                 (e) =>
+                  (e.reps !== undefined &&
+                    (!Number.isInteger(e.reps) ||
+                      e.reps < 1 ||
+                      e.reps > 100)) ||
                   !Number.isInteger(e.seconds) ||
                   e.seconds < 1 ||
                   e.seconds > 120,

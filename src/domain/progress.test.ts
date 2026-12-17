@@ -27,8 +27,8 @@ it("caps changes and responds to the next opposite rating", () => {
   expect(loadStep({ ...history, "2026-02-09": -1 }, "2026-03-01")).toBe(3);
   expect(loadStep({ a: -1, b: -1, c: -1 }, "z")).toBe(-2);
 });
-it("does not increase after skipping exercises", () => {
-  expect(canRate(1, 3, 4)).toBe(false);
+it("allows easy feedback after partial completion", () => {
+  expect(canRate(1, 3, 4)).toBe(true);
   expect(canRate(-1, 3, 4)).toBe(true);
   expect(canRate(1, 4, 4)).toBe(true);
   expect(canRate(0, 0, 4)).toBe(false);
@@ -40,9 +40,9 @@ it("preserves time, pauses, and original plan", () => {
       p.blocks.flatMap((b) => b.exercises),
       30,
     );
-  expect(phases(prescribe(plan, 3))).toEqual(phases(plan));
+  expect(phases(prescribe(plan, 3)).filter((p) => p.manual)).toHaveLength(4);
   expect(plan.blocks[2].exercises[0].hint).toBeUndefined();
-  expect(prescribe(plan, 1).blocks[2].exercises[0].hint).toContain("13 повт.");
+  expect(prescribe(plan, 1).blocks[2].exercises[0].reps).toBe(13);
   expect(
     target(
       catalog.find((e) => e.name === "Планка на предплечьях")!,

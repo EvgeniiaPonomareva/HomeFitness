@@ -34,8 +34,8 @@ it("использует отдых профиля", () => {
     generate("2026-03-01").blocks.flatMap((b) => b.exercises),
     20,
   );
-  expect(phases[2].seconds).toBe(20);
-  expect(phases[8].seconds).toBe(30);
+  expect(phases[7].seconds).toBe(20);
+  expect(phases[5].seconds).toBe(30);
 });
 it("accepts legacy and solo profiles but rejects unknown exercise IDs", () => {
   for (const soloId of [null, 0, 80, 84])

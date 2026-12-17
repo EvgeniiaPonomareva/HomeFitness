@@ -33,9 +33,11 @@ export function Exercises() {
           onChange={(e) => setStage(e.target.value)}
         >
           <option value="">Блок</option>
-          {stages.map((x) => (
-            <option key={x}>{x}</option>
-          ))}
+          {stages
+            .filter((x) => x !== "Зарядка")
+            .map((x) => (
+              <option key={x}>{x}</option>
+            ))}
         </select>
         <select
           aria-label="Инвентарь"

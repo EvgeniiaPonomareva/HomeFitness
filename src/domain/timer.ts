@@ -5,24 +5,29 @@ export type Phase = {
   index: number;
   seconds: number;
   side: boolean;
+  manual?: boolean;
 };
 export function sequence(list: Exercise[], rest = 15): Phase[] {
   const phases: Phase[] = [];
   list.forEach((ex, index) => {
-    phases.push({
-      kind: index ? "rest" : "ready",
-      index,
-      seconds: !index
-        ? 5
-        : list[index - 1].stage === ex.stage
-          ? rest
-          : Math.max(30, rest),
-      side: false,
-    });
+    if (!index || ex.stage !== "Разминка")
+      phases.push({
+        kind: index ? "rest" : "ready",
+        index,
+        seconds: !index
+          ? 5
+          : list[index - 1].stage === ex.stage
+            ? ex.stage === "Заминка"
+              ? 10
+              : rest
+            : Math.max(30, rest),
+        side: false,
+      });
     phases.push({
       kind: "work",
       index,
       seconds: ex.seconds,
+      manual: !!ex.reps,
       side:
         byName.get(ex.name)?.flags.includes("side") ||
         ["Растяжка плеч", "Растяжка икр"].includes(ex.name),
@@ -52,6 +57,10 @@ export function advance(phases: Phase[], timer: Timer, now: number): Timer {
   let delta = now - timer.since;
   while (delta > 0 && step < phases.length) {
     const p = phases[step];
+    if (p.manual) {
+      elapsed += delta;
+      break;
+    }
     const duration = p.seconds * 1000;
     const part = Math.min(duration - offset, delta);
     elapsed += part;
@@ -70,7 +79,8 @@ export function advance(phases: Phase[], timer: Timer, now: number): Timer {
     since: step === phases.length ? null : now,
   };
 }
-export type Action = "pause" | "resume" | "back" | "repeat" | "next" | "finish";
+export type Action =
+  "pause" | "resume" | "back" | "repeat" | "next" | "finish" | "complete";
 export function change(
   phases: Phase[],
   timer: Timer,
@@ -82,14 +92,25 @@ export function change(
   if (!p) return state;
   if (action === "pause") return { ...state, since: null };
   if (action === "resume") return { ...state, since: now };
+  if (action === "complete") {
+    if (!p.manual || state.since === null || state.step !== timer.step)
+      return state;
+    if (!state.done.includes(p.index)) state.done = [...state.done, p.index];
+  }
+  const workAt = (index: number) => {
+    const i = phases.findIndex((x) => x.kind === "work" && x.index === index);
+    return i < 0 ? phases.length : i;
+  };
   const step =
     action === "finish"
       ? phases.length
       : action === "back"
-        ? Math.max(1, p.index * 2 - 1)
+        ? workAt(Math.max(0, p.index - 1))
         : action === "repeat"
-          ? p.index * 2 + 1
-          : Math.min(phases.length, state.step + (p.kind === "work" ? 2 : 1));
+          ? workAt(p.index)
+          : action === "complete"
+            ? state.step + 1
+            : workAt(p.index + Number(p.kind === "work"));
   return {
     ...state,
     step,
@@ -107,6 +128,7 @@ export function cue(phases: Phase[], before: Timer, after: Timer) {
   const p = phases[after.step];
   if (!p) return before.step !== after.step ? "end" : null;
   if (before.step !== after.step) return p.kind === "work" ? "start" : "rest";
+  if (p.manual) return null;
   if (
     p.side &&
     before.offset < p.seconds * 500 &&

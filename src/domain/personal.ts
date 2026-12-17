@@ -1,7 +1,7 @@
 import { nextWeight } from "./progress";
 import { additions, byName, equipment } from "./moves";
-import { choices, type Profile } from "./profile";
-import { catalog, stages, type DailyWorkout } from "./workout";
+import { initial, choices, type Profile } from "./profile";
+import { catalog, type Exercise, type DailyWorkout } from "./workout";
 
 export const muscles: Record<string, string[]> = {
   ...Object.fromEntries(additions.map((move) => [move.name, move.muscles])),
@@ -146,104 +146,167 @@ export function schedule(date: string, p: Profile) {
       : [];
   return { next, targets, restDay: next !== choices.days[day] };
 }
-// The synced daily draw fixes the order across devices and offline reloads.
-export function personalize(seed: DailyWorkout, p: Profile, step = 0) {
+const warmOrder = [
+  85, 29, 0, 21, 20, 4, 27, 26, 31, 3, 22, 2, 28, 30, 23, 24, 25, 1, 73,
+];
+export function orderBlock(list: Exercise[]) {
+  const rank = (e: Exercise) => {
+    const id = catalog.findIndex((item) => item.name === e.name);
+    if (e.stage === "Разминка") return warmOrder.indexOf(id);
+    if (e.stage === "Заминка")
+      return id === 18 ? 4 : id === 86 ? 3 : onFloor(e.name) ? 2 : 1;
+    return 0;
+  };
+  return [...list].sort((a, b) => rank(a) - rank(b));
+}
+const guest: Profile = {
+  ...initial,
+  level: "Базовый",
+  days: choices.days,
+  gear: ["Коврик"],
+};
+export function personalize(seed: DailyWorkout, p: Profile = guest, step = 0) {
   const { next, targets, restDay } = schedule(seed.date, p);
-  const budgets = [10, 20, 20, 10].map((n) => n * p.minutes);
+  const transition = Math.max(30, p.rest);
+  const cool = Math.min(
+    300,
+    p.minutes * 10 + (p.goals.includes("Развить гибкость") ? 40 : 20),
+  );
+  const strength = p.minutes * 60 - 305 - cool;
+  const budgets = [300, strength, cool];
   const level = choices.level.indexOf(p.level);
-  const blocks = stages.map((stage, i) => {
-    // Shuffle deterministically from the synced draw, including moves without a legacy ID.
-    let state = 2166136261;
-    for (const ch of seed.date +
-      seed.blocks[i].exercises.map((e) => e.name).join("|")) {
-      state = Math.imul(state ^ ch.charCodeAt(0), 16777619);
-    }
-    const pool = catalog.filter(
-      (ex) =>
-        ex.stage === stage &&
-        allowed(ex.name, p) &&
-        (!ex.name.startsWith("Отжимания ") ||
-          ex.name === "Отжимания от стены" ||
-          (ex.name === "Отжимания от пола" && level >= 2)),
-    );
-    for (let j = pool.length - 1; j > 0; j--) {
-      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-      const k = Math.floor((state / 4294967296) * (j + 1));
-      [pool[j], pool[k]] = [pool[k], pool[j]];
-    }
-    const score = (name: string) => {
-      const priority =
-        (p.goals.some((goal) =>
-          ["Повысить выносливость", "Больше двигаться", "Снизить вес"].includes(
-            goal,
-          ),
-        ) &&
-          ["Подъёмы коленей", "Шаги с хлопком"].includes(name)) ||
-        (p.goals.includes("Улучшить мобильность") &&
-          ["Вращения тазом", "Повороты корпуса"].includes(name)) ||
-        (p.goals.includes("Развить гибкость") && name.startsWith("Растяжка")) ||
-        (p.goals.includes("Укрепить мышцы") &&
-          byName
-            .get(name)
-            ?.gear.some((key) => ["db", "band", "bell"].includes(key)));
-      return priority ? 1 : 0;
-    };
-    pool.sort((a, b) => score(b.name) - score(a.name));
-    const available = budgets[i] - (i ? Math.max(30, p.rest) : 5);
-    const target = i === 1 || i === 2 ? 35 + level * 8 : 45;
-    const count = Math.max(
+  const warm = [85, 0, 21, 20, 3, 2, 28, 23, 24, 25].map((id) => ({
+    ...catalog[id],
+    seconds: 30,
+  }));
+  // Equivalent alternatives vary with the synchronised draw. Movement families keep their order.
+  const seedIds = seed.blocks[2].exercises.map((e) =>
+    catalog.findIndex((x) => x.name === e.name),
+  );
+  const roll = seedIds.reduce((v, n) => v * 5 + n - 10, 0);
+  const alternatives = (...ids: number[]) => [
+    ...ids.slice(roll % ids.length),
+    ...ids.slice(0, roll % ids.length),
+  ];
+  const resistance = p.goals.includes("Укрепить мышцы");
+  const families = [
+    [...(resistance ? [63] : []), ...alternatives(10, 54)],
+    resistance ? [60, 45] : alternatives(60, 45),
+    [...alternatives(56, 62), 44],
+    [75, ...(level >= 2 ? [80] : []), 11, 47],
+    [...alternatives(12, 50, 51, 65)],
+    [58, 59, 48],
+    [57],
+    [61, 14],
+    [...alternatives(69, 70, 72), 46],
+    [55, 13],
+    [52],
+    [68, 64],
+  ];
+  const pool = families
+    .map((ids) =>
+      ids.map((id) => catalog[id]).find((ex) => allowed(ex.name, p)),
+    )
+    .filter((ex): ex is Exercise => !!ex);
+  // Only use the self-resisted curl when an explicit arm focus has no other option.
+  if (
+    targets.includes("Руки") &&
+    !pool.some((e) => muscles[e.name][0] === "Руки")
+  )
+    pool.push(catalog[49]);
+  const whole = [
+    ["Квадрицепсы", "Ягодицы", "Задняя поверхность бедра"],
+    ["Спина", "Грудь", "Плечи", "Руки"],
+    ["Кор"],
+  ];
+  const available = strength - transition;
+  const tempo = p.goals.includes("Повысить выносливость") ? 5 : 0;
+  const count = Math.min(
+    100,
+    Math.max(
       1,
-      Math.round((available + p.rest) / (target + p.rest)),
+      Math.round((available + p.rest) / (45 + level * 5 + tempo + p.rest)),
+    ),
+  );
+  const selected: Exercise[] = [];
+  function pick(group: string[]) {
+    const candidates = pool.filter(
+      (e) =>
+        !selected.includes(e) && muscles[e.name].some((m) => group.includes(m)),
     );
-    const work = available - (count - 1) * p.rest;
-    const width = i === 2 ? Math.min(pool.length, count, 3) : pool.length;
-    if (i === 2) {
-      const fullBody = [
-        ["Ягодицы", "Квадрицепсы", "Задняя поверхность бедра"],
-        ["Грудь", "Спина", "Плечи", "Руки"],
-        ["Кор"],
-      ];
-      const groups = targets.length ? targets.map((t) => [t]) : fullBody;
-      const selected: typeof pool = [];
-      const pick = (group: string[]) => {
-        const candidates = pool.filter(
-          (e) =>
-            !selected.includes(e) &&
-            muscles[e.name].some((m) => group.includes(m)),
-        );
-        const choice =
-          candidates.find((e) => group.includes(muscles[e.name][0])) ??
-          candidates[0];
-        if (choice) selected.push(choice);
-      };
-      for (const group of groups) pick(group);
-      // Keep a single focus prominent, with complementary movements when needed.
-      if (targets.length === 1) pick(targets);
-      for (const group of fullBody)
-        if (!selected.some((e) => group.includes(muscles[e.name][0])))
-          pick(group);
-      for (const e of pool) if (!selected.includes(e)) selected.push(e);
-      pool.splice(0, pool.length, ...selected.slice(0, width));
-      pool.sort((a, b) => Number(onFloor(a.name)) - Number(onFloor(b.name)));
-    }
-    const exercises = Array.from({ length: count }, (_, j) => {
-      const ex = pool[j % width];
-      return {
-        ...ex,
-        seconds: Math.floor(work / count) + Number(j < work % count),
-        hint: option(ex.name, p, step),
-      };
-    });
-    if (i === 3 || i === 0)
-      exercises.sort(
-        (a, b) => Number(onFloor(a.name)) - Number(onFloor(b.name)),
-      );
-    return { stage, exercises };
-  });
-  const names = [...new Set(blocks[2].exercises.map((e) => e.name))];
+    const item =
+      candidates.find((e) => group.includes(muscles[e.name][0])) ??
+      candidates[0];
+    if (item) selected.push(item);
+  }
+  const focus = targets.map((t) => [t]);
+  for (const group of focus.length ? focus : whole) pick(group);
+  if (focus.length === 1) pick(targets);
+  for (const group of whole)
+    if (!selected.some((e) => group.includes(muscles[e.name][0]))) pick(group);
+  for (const e of pool) if (!selected.includes(e)) selected.push(e);
+  const width = Math.min(
+    count,
+    selected.length,
+    Math.max(3, Math.ceil(count / 4)),
+  );
+  const chosen = selected.slice(0, width);
+  const position = (e: Exercise) =>
+    [
+      "Ягодичный мост",
+      "Мёртвый жук",
+      "Короткие скручивания",
+      "Жим гантелей лёжа",
+    ].includes(e.name)
+      ? 2
+      : onFloor(e.name) || e.name === "Отжимания от пола"
+        ? 1
+        : 0;
+  const sets = Array.from({ length: count }, (_, i) => chosen[i % width]);
+  sets.sort(
+    (a, b) =>
+      position(a) - position(b) || chosen.indexOf(a) - chosen.indexOf(b),
+  );
+  const work = available - (count - 1) * p.rest;
+  const exercises = sets.map((ex, i) => ({
+    ...ex,
+    seconds: Math.floor(work / count) + Number(i < work % count),
+    hint: option(ex.name, p, step),
+  }));
+  const names = [...new Set(exercises.map((e) => e.name))];
   const missed = targets.filter(
     (t) => !names.some((n) => muscles[n].includes(t)),
   );
+  const legs = names.some((n) => muscles[n].some((m) => whole[0].includes(m)));
+  const breath = allowed(catalog[18].name, p) ? 18 : 86;
+  const finishOnMat = position(sets[sets.length - 1]) > 0 && breath === 18;
+  const stretch = (
+    finishOnMat
+      ? [77, 19, 76]
+      : legs
+        ? [17, 79, 15, 16, 78, 77, 19]
+        : [15, 78, 16, 17, 79, 19, 77]
+  ).filter((id) => allowed(catalog[id].name, p));
+  if (finishOnMat && stretch.length < 2) stretch.unshift(15);
+  const n = Math.max(
+    2,
+    Math.min(stretch.length + 1, Math.round((cool - transition + 10) / 50)),
+  );
+  const end = orderBlock(
+    [...stretch.slice(0, n - 1), breath].map((id) => catalog[id]),
+  );
+  const time = cool - transition - (n - 1) * 10;
+  const blocks: DailyWorkout["blocks"] = [
+    { stage: "Разминка", exercises: warm },
+    { stage: "Силовой блок", exercises },
+    {
+      stage: "Заминка",
+      exercises: end.map((ex, i) => ({
+        ...ex,
+        seconds: Math.floor(time / n) + Number(i < time % n),
+      })),
+    },
+  ];
   return {
     plan: { date: seed.date, blocks },
     next,

@@ -181,7 +181,7 @@ export default function Player({
         </p>
         <p>Время занятия {clock(Math.floor(timer.elapsed / 1000))}</p>
         {!session.custom &&
-        session.plan.blocks.length === 4 &&
+        session.plan.blocks.length === 3 &&
         timer.done.length > 0 &&
         feedback.ratings ? (
           <Feedback
@@ -263,27 +263,46 @@ export default function Player({
           <div className={s.label} role="status">
             {!running
               ? "Пауза"
-              : phase.kind === "ready"
-                ? "Приготовьтесь"
-                : !work
-                  ? "Отдых · далее"
-                  : phase.side
-                    ? side
-                      ? timer.offset < phase.seconds * 500 + 3000
-                        ? "Смените сторону"
-                        : "Вторая сторона"
-                      : "Первая сторона"
-                    : "Выполняйте"}
+              : phase.manual
+                ? "В своём темпе"
+                : phase.kind === "ready"
+                  ? "Приготовьтесь"
+                  : !work
+                    ? "Отдых · далее"
+                    : phase.side
+                      ? side
+                        ? timer.offset < phase.seconds * 500 + 3000
+                          ? "Смените сторону"
+                          : "Вторая сторона"
+                        : "Первая сторона"
+                      : "Выполняйте"}
           </div>
           <h1>{ex.name}</h1>
           <img
             src={import.meta.env.BASE_URL + "exercises/" + guide.photo}
             alt={ex.name}
           />
-          <div role="timer" className={s.time}>
-            {clock(left)}
-          </div>
-          <div>До конца тренировки {clock(remaining(phases, timer))}</div>
+          {phase.manual ? (
+            <>
+              <h2>
+                {ex.reps} повт.{phase.side ? " на каждую сторону" : ""}
+              </h2>
+              <button
+                disabled={!running}
+                className={s.primary}
+                onClick={() => act("complete")}
+              >
+                Подход выполнен
+              </button>
+            </>
+          ) : (
+            <>
+              <div role="timer" className={s.time}>
+                {clock(left)}
+              </div>
+              <div>Осталось примерно {clock(remaining(phases, timer))}</div>
+            </>
+          )}
           <nav>
             <button
               aria-label="Предыдущее упражнение"
@@ -311,7 +330,12 @@ export default function Player({
           </p>
           <strong>
             {!work
-              ? "Затем " + clock(ex.seconds) + " работы"
+              ? ex.reps
+                ? "Затем " +
+                  ex.reps +
+                  " повт." +
+                  (phases[timer.step + 1]?.side ? " на сторону" : "")
+                : "Затем " + clock(ex.seconds) + " работы"
               : list[phase.index + 1]
                 ? "Далее · " + list[phase.index + 1].name
                 : "Последнее упражнение"}

@@ -92,7 +92,7 @@ async function authenticate(
     tokenHash = await digest(session);
   const recovery = action === "login" ? undefined : random(16);
   const recoveryHash = await digest(recovery ?? "");
-  const expires = Math.floor(Date.now() / 1000) + 86400;
+  const expires = Math.floor(Date.now() / 1000) + 30 * 86400;
   return sql.begin(async (tx) => {
     let owner = existing?.owner_id;
     if (action === "register") {
