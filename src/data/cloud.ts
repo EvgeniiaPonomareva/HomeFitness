@@ -43,12 +43,22 @@ export async function authenticate(
 }
 export function remember(account: Account) {
   try {
-    sessionStorage.setItem(sessionKey, JSON.stringify(account));
+    localStorage.setItem(sessionKey, JSON.stringify(account));
+    sessionStorage.removeItem(sessionKey);
   } catch {
-    /* In-memory session only. */
+    try {
+      sessionStorage.setItem(sessionKey, JSON.stringify(account));
+    } catch {
+      /* In-memory only */
+    }
   }
 }
 export function logout(account: Account) {
+  try {
+    localStorage.removeItem(sessionKey);
+  } catch {
+    /* unavailable */
+  }
   try {
     sessionStorage.removeItem(sessionKey);
   } catch {
@@ -57,13 +67,24 @@ export function logout(account: Account) {
   void post({ action: "logout", session: account.session }).catch(() => {});
 }
 export async function currentAccount(): Promise<Account | null> {
-  const cached = JSON.parse(sessionStorage.getItem(sessionKey) ?? "null");
-  if (
-    cached?.expires > Date.now() / 1000 &&
-    /^[a-f0-9]{64}$/.test(cached.owner)
-  )
-    return cached;
-  sessionStorage.removeItem(sessionKey);
+  for (const key of ["localStorage", "sessionStorage"] as const) {
+    try {
+      const storage = globalThis[key];
+      const cached = JSON.parse(storage.getItem(sessionKey) ?? "null");
+      if (
+        Number.isFinite(cached?.expires) &&
+        cached.expires > Date.now() / 1000 &&
+        /^[a-f0-9]{64}$/.test(cached.owner) &&
+        /^[a-f0-9]{64}$/.test(cached.session)
+      ) {
+        if (key === "sessionStorage") remember(cached);
+        return cached;
+      }
+      storage.removeItem(sessionKey);
+    } catch {
+      /* Blocked storage or malformed session. */
+    }
+  }
   return null;
 }
 // The deployed catalog uses fixed numeric IDs 0–19. Keep its order stable.

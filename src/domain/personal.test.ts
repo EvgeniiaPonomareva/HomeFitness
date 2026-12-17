@@ -14,7 +14,12 @@ it("fits preparation and pauses in each block", () => {
   for (const minutes of [10, 11, 30, 45, 120])
     for (const rest of rests)
       for (const level of choices.level) {
-        const { plan } = personalize(seed, { ...p, level, minutes, rest });
+        const { plan, budgets } = personalize(seed, {
+          ...p,
+          level,
+          minutes,
+          rest,
+        });
         expect(validPlan(plan, seed.date, true)).toBe(true);
         const all = plan.blocks.flatMap((b) => b.exercises);
         const phases = sequence(all, rest);
@@ -24,7 +29,10 @@ it("fits preparation and pauses in each block", () => {
               .filter((x) => all[x.index].stage === b.stage)
               .reduce((a, x) => a + x.seconds, 0),
           ),
-        ).toEqual([10, 20, 20, 10].map((n) => n * minutes));
+        ).toEqual([305, budgets[1], budgets[2]]);
+        expect(phases.reduce((sum, p) => sum + p.seconds, 0)).toBe(
+          minutes * 60,
+        );
       }
 });
 import { additions, equipment } from "./moves";
@@ -59,9 +67,9 @@ it("keeps the existing cloud protocol and accepts expanded player sessions", () 
 });
 it("has unique local images and complete instructions", () => {
   const images = import.meta.glob("/public/exercises/*.webp");
-  expect(catalog).toHaveLength(85);
+  expect(catalog).toHaveLength(87);
   const photos = catalog.map((e) => guides[e.name].photo);
-  expect(new Set(photos).size).toBe(85);
+  expect(new Set(photos).size).toBe(87);
   for (const e of catalog) {
     expect(images["/public/exercises/" + guides[e.name].photo]).toBeDefined();
     expect(guides[e.name].tip.length).toBeGreaterThan(30);
@@ -123,7 +131,7 @@ it("selects light available weights, previews rest days and rotates priorities",
   expect(JSON.stringify(week)).toContain("Гантели по 1 кг");
   expect(JSON.stringify(week)).not.toContain("2,5 кг");
 });
-it("covers the weekday split and alternates exercises between sets", () => {
+it("covers the weekday split and groups consecutive sets", () => {
   const targets = [
     ["Ягодицы", "Квадрицепсы"],
     ["Спина", "Плечи", "Руки"],
@@ -135,9 +143,11 @@ it("covers the weekday split and alternates exercises between sets", () => {
     const day = personalize({ ...seed, date: "2026-12-" + (14 + i) }, p);
     expect(day.targets).toEqual(want);
     expect(day.missed).toEqual([]);
-    expect(day.names.length).toBe(3);
-    const list = day.plan.blocks[2].exercises;
-    expect(list.every((e, i) => e.name !== list[i - 1]?.name)).toBe(true);
+    expect(day.names.length).toBeGreaterThanOrEqual(3);
+    const list = day.plan.blocks[1].exercises;
+    expect(list.filter((e, i) => e.name !== list[i - 1]?.name)).toHaveLength(
+      day.names.length,
+    );
   });
 });
 it("показывает в списке только инвентарь", () => {
@@ -155,4 +165,38 @@ it("показывает в списке только инвентарь", () =>
   expect(equipmentLabel("Приседания", equipped)).toBe(
     "Гантель 1 кг (по желанию)",
   );
+});
+it("warms up top to bottom without breaks and finishes with breathing", () => {
+  for (const profile of [undefined, p, { ...p, limits: ["Только стоя"] }]) {
+    const blocks = personalize(seed, profile).plan.blocks;
+    expect(blocks.map((b) => b.stage)).toEqual([
+      "Разминка",
+      "Силовой блок",
+      "Заминка",
+    ]);
+    const warm = blocks[0].exercises;
+    expect(warm[0].name).toBe("Мягкие повороты головы");
+    expect(warm.at(-1)?.name).toBe("Круги стопой");
+    expect(
+      sequence(warm)
+        .slice(1)
+        .map((x) => [x.kind, x.seconds]),
+    ).toEqual(Array(10).fill(["work", 30]));
+    expect(blocks[2].exercises.at(-1)?.name).toBe(
+      profile?.limits.length ? "Спокойное дыхание стоя" : "Дыхание животом",
+    );
+  }
+});
+it("finishes strength on the mat without returning to standing between sets", () => {
+  const { plan } = personalize(seed, { ...p, focus: ["Кор"] });
+  const floor = plan.blocks[1].exercises.map((e) =>
+    equipmentLabel(e.name, p).includes("Коврик"),
+  );
+  expect(floor).toContain(true);
+  expect(floor.slice(floor.indexOf(true)).every(Boolean)).toBe(true);
+  expect(
+    plan.blocks[2].exercises.every((e) =>
+      equipmentLabel(e.name, p).includes("Коврик"),
+    ),
+  ).toBe(true);
 });

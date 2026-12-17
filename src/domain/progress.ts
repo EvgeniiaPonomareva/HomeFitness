@@ -13,7 +13,7 @@ export function loadStep(ratings: Ratings, before: string) {
   return step;
 }
 export function canRate(rating: Rating, done: number, total: number) {
-  return done > 0 && (rating !== 1 || done === total);
+  return done > 0 && done <= total && [-1, 0, 1].includes(rating);
 }
 export function nextWeight(weights: number[], step: number) {
   const min = Math.min(...weights);
@@ -39,9 +39,16 @@ export function target(ex: Exercise, step: number) {
       suffix +
       ". Затем отдых."
     );
-  const base = Math.max(1, Math.floor(seconds / 5));
-  const count = Math.max(1, Math.min(Math.floor(seconds / 3), base + step));
-  return "До " + count + " повт." + suffix + ". Затем отдых.";
+  return "До " + repetitions(ex, step) + " повт." + suffix + ".";
+}
+export function repetitions(ex: Exercise, step: number) {
+  if (ex.stage !== "Силовой блок" || holds.includes(ex.name)) return undefined;
+  const side = byName.get(ex.name)?.flags.includes("side");
+  const seconds = ex.seconds / (side ? 2 : 1);
+  return Math.max(
+    1,
+    Math.min(15, Math.floor(seconds / 3), Math.floor(seconds / 5) + step),
+  );
 }
 export function prescribe(plan: DailyWorkout, step: number): DailyWorkout {
   return {
@@ -53,7 +60,14 @@ export function prescribe(plan: DailyWorkout, step: number): DailyWorkout {
             ...b,
             exercises: b.exercises.map((ex) => ({
               ...ex,
-              hint: [ex.hint, target(ex, step)].filter(Boolean).join(" · "),
+              reps: repetitions(ex, step),
+              seconds: holds.includes(ex.name)
+                ? Math.min(
+                    ex.seconds,
+                    (8 + step * 2) *
+                      (byName.get(ex.name)?.flags.includes("side") ? 2 : 1),
+                  )
+                : ex.seconds,
             })),
           },
     ),

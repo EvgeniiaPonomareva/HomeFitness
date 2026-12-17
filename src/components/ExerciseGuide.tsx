@@ -92,11 +92,13 @@ export const guides: Record<string, { photo: string; tip: string }> = {
 export default function ExerciseGuide({
   name,
   seconds,
+  reps,
   hint,
   equipment,
 }: {
   name: string;
   seconds?: number;
+  reps?: number;
   hint?: string;
   equipment: string;
 }) {
@@ -115,7 +117,11 @@ export default function ExerciseGuide({
         <span className={s.details}>
           <span className={s.title}>
             <span>{name}</span>
-            {seconds !== undefined && <small>{seconds} сек</small>}
+            {reps ? (
+              <small>{reps} повт.</small>
+            ) : (
+              seconds !== undefined && <small>{seconds} сек</small>
+            )}
           </span>
           {equipment && <span className={s.hint}>{equipment}</span>}
         </span>

@@ -1,4 +1,5 @@
 import { additions } from "./moves";
+// The four-stage seed is retained for existing cloud draws only.
 export const stages = [
   "Разминка",
   "Зарядка",
@@ -11,6 +12,7 @@ export interface Exercise {
   stage: Stage;
   seconds: number;
   hint?: string;
+  reps?: number;
 }
 export interface DailyWorkout {
   date: string;

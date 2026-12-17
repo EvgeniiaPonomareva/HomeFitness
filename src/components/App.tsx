@@ -27,7 +27,6 @@ import {
   Sun,
   Wind,
   Dumbbell,
-  Zap,
   Play,
   Shuffle,
   Clock3,
@@ -35,10 +34,10 @@ import {
   CalendarDays,
   ChevronDown,
 } from "lucide-react";
-import { duration, type DailyWorkout } from "../domain/workout";
+import { type DailyWorkout } from "../domain/workout";
 import s from "./App.module.css";
 
-const icons = [Sun, Zap, Dumbbell, Wind];
+const icons = [Sun, Dumbbell, Wind];
 const today = () => new Date().toLocaleDateString("sv-SE");
 
 export default function App() {
@@ -266,10 +265,8 @@ function Today({
       return <p>Загрузка тренировки…</p>;
     const solo = profile.settings?.soloId != null;
     const step = loadStep(ratings, date);
-    const custom = profile.settings
-      ? personalize(seed, profile.settings, step)
-      : null;
-    const plan: DailyWorkout = prescribe(custom?.plan ?? seed, step);
+    const custom = personalize(seed, profile.settings ?? undefined, step);
+    const plan: DailyWorkout = prescribe(custom.plan, step);
     const all = plan.blocks.flatMap((b) => b.exercises);
     return (
       <main className={s.page}>
@@ -307,7 +304,7 @@ function Today({
               <p>Следующее занятие — {custom.next}. Можно начать сегодня.</p>
             )}
             <div>
-              <Clock3 size={19} />
+              <Clock3 size={19} />≈
               {clock(
                 remaining(sequence(all, profile.settings?.rest), start(0)),
               )}{" "}
@@ -352,9 +349,8 @@ function Today({
             </div>
             <div id="daily-plan" hidden={!expanded}>
               <p className={s.note}>
-                {custom
-                  ? "Паузы уже включены во время блоков."
-                  : "Время блоков указано без пауз."}
+                Время ориентировочное. Завершай подходы на повторения кнопкой
+                «Подход выполнен». Разминка идёт без пауз.
               </p>
               <div className={s.grid} aria-live="polite">
                 {plan.blocks.map(({ stage, exercises }, i) => {
@@ -367,12 +363,11 @@ function Today({
                         </span>
                         {stage}
                         <small>
-                          {custom
-                            ? clock(custom.budgets[i])
-                            : duration(exercises) + " мин"}
+                          {i === 1 ? "≈ " : ""}
+                          {clock(custom.budgets[i])}
                         </small>
                       </h3>
-                      {i === 2 && custom && (
+                      {i === 1 && custom && (
                         <aside className={s.focus}>
                           <strong>
                             {custom.missed.length
@@ -393,7 +388,7 @@ function Today({
                           )}
                         </aside>
                       )}
-                      {i === 2 && step !== 0 && (
+                      {i === 1 && step !== 0 && (
                         <p className={s.note}>
                           Нагрузка {step > 0 ? "+" : ""}
                           {step}

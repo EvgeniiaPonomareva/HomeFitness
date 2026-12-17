@@ -7,7 +7,7 @@ import type { useCalendar } from "../data/calendar";
 import { catalog, type DailyWorkout } from "../domain/workout";
 import { equipmentLabel } from "../domain/personal";
 import type { Profile } from "../domain/profile";
-import { initial, nextTarget, achieved, type Target } from "../domain/solo";
+import { initial, nextTarget, type Target } from "../domain/solo";
 import { clock } from "../domain/timer";
 import { guides } from "./ExerciseGuide";
 import { useSignals } from "./useSignals";
@@ -196,8 +196,7 @@ function Picker({
         <h3>Как далось упражнение?</h3>
         {[1, 0, -1].map((r) => {
           const next = nextTarget(target, actual, r);
-          if (r === 1 && (!achieved(target, actual) || next === target))
-            return null;
+
           return (
             <button
               key={r}

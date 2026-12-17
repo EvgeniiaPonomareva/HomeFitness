@@ -42,11 +42,28 @@ export default function Feedback({
       : next > current
         ? "Со следующего дня силовой блок станет чуть сложнее."
         : "Со следующего дня силовой блок станет легче.";
+  const buttons = (
+    <div className={s.options}>
+      {options
+        .filter(([n]) => canRate(n, done, total))
+        .map(([n, label]) => (
+          <button
+            key={n}
+            disabled={busy || saved !== undefined}
+            aria-pressed={value === n}
+            onClick={() => select(n)}
+          >
+            {label}
+          </button>
+        ))}
+    </div>
+  );
   return (
     <div className={s.card}>
       {saved !== undefined ? (
         <>
           <h2>Оценка за день сохранена</h2>
+          {buttons}
           <p>
             {options.find(([n]) => n === saved)?.[1]}. {explanation}
           </p>
@@ -54,25 +71,12 @@ export default function Feedback({
       ) : (
         <>
           <h2>Как далась тренировка?</h2>
-          <div className={s.options}>
-            {options
-              .filter(([n]) => canRate(n, done, total))
-              .map(([n, label]) => (
-                <button
-                  key={n}
-                  disabled={busy}
-                  aria-pressed={selected === n}
-                  onClick={() => select(n)}
-                >
-                  {label}
-                </button>
-              ))}
-          </div>
+          {buttons}
           <p aria-live="polite">
             {selected === undefined
               ? done === total
                 ? "Оцени нагрузку один раз за день. Можно пропустить."
-                : "Повысить нагрузку можно после полного занятия."
+                : "Оцени выполненную часть занятия. Можно пропустить."
               : explanation}
           </p>
           {error && (
