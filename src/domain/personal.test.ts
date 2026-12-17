@@ -59,9 +59,9 @@ it("keeps the existing cloud protocol and accepts expanded player sessions", () 
 });
 it("has unique local images and complete instructions", () => {
   const images = import.meta.glob("/public/exercises/*.webp");
-  expect(catalog).toHaveLength(81);
+  expect(catalog).toHaveLength(85);
   const photos = catalog.map((e) => guides[e.name].photo);
-  expect(new Set(photos).size).toBe(81);
+  expect(new Set(photos).size).toBe(85);
   for (const e of catalog) {
     expect(images["/public/exercises/" + guides[e.name].photo]).toBeDefined();
     expect(guides[e.name].tip.length).toBeGreaterThan(30);

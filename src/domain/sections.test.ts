@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import { activity, searchExercises } from "./sections";
 it("combines search, stage, equipment and muscle filters", () => {
-  expect(searchExercises("", "", "", "")).toHaveLength(81);
+  expect(searchExercises("", "", "", "")).toHaveLength(85);
   expect(
     searchExercises("  ТЯГА ", "Силовой блок", "Гантели", "Спина").map(
       (ex) => ex.name,

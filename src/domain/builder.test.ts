@@ -16,9 +16,10 @@ it("restores selected blocks without accepting partial daily draws", () => {
   plan.blocks.reverse();
   expect(validPlan(plan, plan.date, true)).toBe(false);
 });
-it("finds both pushups in alphabetical order without changing IDs", () => {
+it("finds pushups in alphabetical order without changing IDs", () => {
   expect(
     searchExercises("ОТЖИМАНИЯ ОТ", "Силовой блок", "", "").map((e) => e.name),
-  ).toEqual(["Отжимания от пола", "Отжимания от стены"]);
+  ).toEqual(["Отжимания от опоры", "Отжимания от пола", "Отжимания от стены"]);
+  expect(searchExercises("отжимания", "", "", "")).toHaveLength(6);
   expect(catalog[80].name).toBe("Отжимания от пола");
 });

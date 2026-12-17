@@ -219,7 +219,7 @@ Deno.serve(async (req) => {
         (exercise !== undefined || program !== undefined) &&
         (!Number.isInteger(exercise) ||
           exercise < 0 ||
-          exercise >= 81 ||
+          exercise >= 85 ||
           !validProgram(program))
       )
         return reply({}, 400);
