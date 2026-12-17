@@ -1,0 +1,75 @@
+.pet {
+  background: linear-gradient(115deg, #ffedc9, #fffaef);
+  border-radius: 24px;
+  margin-bottom: 12px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.pet summary {
+  display: grid;
+  grid-template-columns: clamp(92px, 27vw, 122px) 1fr auto;
+  align-items: center;
+  gap: var(--sm);
+  padding: var(--xs) var(--md) var(--xs) var(--xs);
+  cursor: pointer;
+  line-height: 1.4;
+  list-style: none;
+}
+.pet summary::-webkit-details-marker {
+  display: none;
+}
+.pet strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 19px;
+  margin-bottom: var(--xs);
+}
+.pet strong svg {
+  color: #dc8007;
+}
+.pet[open] summary > svg {
+  transform: rotate(180deg);
+}
+.portrait {
+  aspect-ratio: 1;
+  background: url(/hamster.webp) no-repeat;
+  background-size: 200% 200%;
+}
+.stats {
+  padding: var(--sm) var(--md) var(--md);
+  line-height: 1.5;
+}
+.stats div {
+  display: grid;
+  grid-template-columns: 84px 1fr 44px;
+  gap: var(--sm);
+  align-items: center;
+  margin-top: var(--xs);
+}
+.stats progress {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--ink);
+}
+.stats small {
+  color: var(--muted);
+}
+.stats progress {
+  appearance: none;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #e8dfcb;
+}
+.stats progress::-webkit-progress-bar {
+  background: #e8dfcb;
+}
+.stats progress::-webkit-progress-value {
+  background: var(--ink);
+  border-radius: 8px;
+}
+.stats progress::-moz-progress-bar {
+  background: var(--ink);
+  border-radius: 8px;
+}

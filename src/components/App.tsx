@@ -1,3 +1,4 @@
+import Hamster from "./Hamster";
 import Order from "./Order";
 import { useEdits } from "../data/edits";
 import { append, type Draft } from "../domain/edit";
@@ -161,6 +162,11 @@ function Today({
   const result = calendar.results[date];
   const completed = result && result.done === result.total ? date : undefined;
   const days = profile.settings?.days;
+  const updatePet = calendar.pet.update;
+  useEffect(() => {
+    if (profile.ready && !profile.busy)
+      void updatePet(date, { schedule: days ?? [] });
+  }, [profile.ready, profile.busy, days, date, updatePet]);
   useEffect(() => {
     function visit() {
       if (profile.ready && !profile.busy)
@@ -364,6 +370,7 @@ function Today({
         {(failed || edits.failed) && (
           <p role="status">Не удалось сохранить план на устройстве.</p>
         )}
+        <Hamster date={date} calendar={calendar} rest={custom.restDay} />
         {!solo && (
           <section className={s.hero}>
             <time dateTime={plan.date}>

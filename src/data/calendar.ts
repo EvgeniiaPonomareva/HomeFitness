@@ -1,3 +1,4 @@
+import { useHamster } from "./hamster";
 import { useCallback, useEffect, useState } from "react";
 import { better, type Results, type Result } from "../domain/calendar";
 import { connect } from "./plans";
@@ -21,6 +22,8 @@ async function merge(owner: string, incoming: Results) {
 }
 export function useCalendar(account: Account | null) {
   const owner = account?.owner ?? "guest";
+  const pet = useHamster(owner);
+  const updatePet = pet.update;
   const [results, set] = useState<Results>({});
   const [message, warn] = useState("");
   const [attempt, retry] = useState(0);
@@ -68,7 +71,8 @@ export function useCalendar(account: Account | null) {
     };
   }, [account, owner, attempt]);
   const save = useCallback(
-    async (day: string, result: Result) => {
+    async (day: string, result: Result, names: string[]) => {
+      if (result.done > 0) void updatePet(day, { names });
       try {
         const updated = await merge(owner, { [day]: result });
         set(updated);
@@ -77,7 +81,7 @@ export function useCalendar(account: Account | null) {
         warn("Не удалось сохранить результат тренировки.");
       }
     },
-    [account, owner],
+    [account, owner, updatePet],
   );
-  return { results, save, message };
+  return { results, save, message, pet };
 }

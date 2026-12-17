@@ -217,11 +217,15 @@ export default function Quick(props: Props) {
               close={() => dialog.current?.close()}
               save={async (program, seconds) => {
                 await progress.save(id, program);
-                await props.calendar.save(props.plan.date, {
-                  done: 1,
-                  total: 1,
-                  seconds,
-                });
+                await props.calendar.save(
+                  props.plan.date,
+                  {
+                    done: 1,
+                    total: 1,
+                    seconds,
+                  },
+                  [selected.name],
+                );
               }}
             />
           )}
@@ -321,14 +325,18 @@ function SoloSession({
     }
     transition("finished");
     if (sound && !timed) signal("end");
-    void calendar.save(plan.date, {
-      done: result.length,
-      total: target.sets,
-      seconds: Math.max(
-        0,
-        Math.min(86400, Math.floor((Date.now() - attempt.began) / 1000)),
-      ),
-    });
+    void calendar.save(
+      plan.date,
+      {
+        done: result.length,
+        total: target.sets,
+        seconds: Math.max(
+          0,
+          Math.min(86400, Math.floor((Date.now() - attempt.began) / 1000)),
+        ),
+      },
+      [name],
+    );
   }
   function confirmSet() {
     const result = [...actual, target.reps];
