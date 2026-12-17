@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { assess, dose, type Prescription } from "../domain/coaching";
+import { assess, type Prescription } from "../domain/coaching";
 import type { Program } from "../domain/solo";
 import { clock } from "../domain/timer";
 import { guides } from "./ExerciseGuide";
@@ -23,7 +23,7 @@ export default function Assessment({
   const [start, begin] = useState<number>();
   const [now, tick] = useState(0);
   const [result, stop] = useState<number>();
-  const [saved, finish] = useState<Program>();
+  const [saved, finish] = useState(false);
   const [busy, wait] = useState(false);
   const [error, warn] = useState(false);
   const { timed, side, mobility } = goal;
@@ -58,7 +58,7 @@ export default function Assessment({
               Math.min(86400, Math.floor((Date.now() - start) / 1000)),
             ),
       );
-      finish(program);
+      finish(true);
     } catch {
       warn(true);
     } finally {
@@ -68,19 +68,7 @@ export default function Assessment({
   if (saved)
     return (
       <>
-        <h2>Пробный подход завершён</h2>
-        <p>
-          {name} · {saved.maximum} {timed ? "сек" : "повт."}
-          {side ? " на сторону" : ""}
-        </p>
-        <h3>На следующее занятие</h3>
-        <p>
-          75% от результата на подход, округляем вниз до целого. Минимум — 1.
-        </p>
-        <strong>
-          {saved.sets} × {dose({ ...goal, target: saved })}
-        </strong>
-        {saved.sets > 1 && <p>Отдых между подходами · {saved.rest} сек</p>}
+        <h2>Пробный подход завершен</h2>
         <p>
           На сегодня достаточно. Перед следующим занятием дай мышцам
           восстановиться.
