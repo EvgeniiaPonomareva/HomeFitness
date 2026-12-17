@@ -134,8 +134,8 @@ export function Exercises({
                         value={Number(draft)}
                         onChange={(e) => setDraft(e.target.value === "1")}
                       >
-                        <option value="0">Сегодня</option>
-                        <option value="1">Своя тренировка</option>
+                        <option value="0">Тренировка дня</option>
+                        <option value="1">Черновик в конструкторе</option>
                       </select>
                       <select
                         aria-label="Куда добавить"
@@ -155,7 +155,9 @@ export function Exercises({
                             if (add(ex, block, draft))
                               notify(
                                 "Добавлено · " +
-                                  (draft ? "Своя тренировка" : "Сегодня") +
+                                  (draft
+                                    ? "Черновик в конструкторе"
+                                    : "Тренировка дня") +
                                   " · " +
                                   blocks[block],
                               );

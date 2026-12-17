@@ -40,10 +40,6 @@ button.row {
   width: clamp(54px, 16vw, 72px);
   flex: none;
 }
-.row svg:last-child {
-  flex: none;
-  color: var(--muted);
-}
 .popup {
   border: 0;
   border-radius: 24px;
@@ -75,9 +71,4 @@ button.row {
 .popup p {
   line-height: 1.55;
   margin-bottom: 0;
-}
-@media (max-width: 360px) {
-  .row svg:last-child {
-    display: none;
-  }
 }

@@ -1,37 +1,45 @@
-.tools {
-  display: flex;
+[data-order] [data-row]:has(> .grip) {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
   align-items: center;
-  gap: var(--xs);
-  margin-bottom: var(--sm);
+  gap: 0;
+  margin-inline: -8px;
 }
-.tools.tools button,
-.grip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.grip,
+button.remove.remove {
+  display: grid;
+  place-items: center;
+  width: 40px;
   min-height: 44px;
-  width: 44px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--paper);
-  color: var(--ink);
-  padding: 0;
   margin: 0;
-}
-.tools.tools button:disabled {
-  opacity: 0.3;
-}
-.tools.tools button:last-child {
-  color: #983f36;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
 }
 .grip {
-  width: 68px;
+  grid-area: 1/1;
   touch-action: none;
   cursor: grab;
   user-select: none;
-  margin-right: auto;
-  font-size: 14px;
+  -webkit-touch-callout: none;
 }
-.grip:active {
+button.remove.remove {
+  grid-area: 1/3;
+  color: #983f36;
+}
+.dragging {
+  position: relative;
+  z-index: 2;
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: 0 6px 24px #163f3630;
+}
+.dragging .grip {
+  cursor: grabbing;
+  color: var(--ink);
+}
+.destination {
   background: var(--lime);
+  border-radius: 14px;
 }

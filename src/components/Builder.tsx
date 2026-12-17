@@ -194,8 +194,7 @@ export default function Builder({
                 <div data-row key={i}>
                   <div className={s.row}>
                     <span>
-                      {i + 1}. {ex.name} ·{" "}
-                      {ex.reps !== undefined ? "повт." : "сек"}
+                      {ex.name} · {ex.reps !== undefined ? "повт." : "сек"}
                     </span>
                     <input
                       type="number"

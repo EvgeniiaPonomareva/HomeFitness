@@ -421,20 +421,16 @@ function Today({
           showBuilder={route === "#builder"}
           restDay={custom.restDay}
         />
-        {!solo && (
-          <div className={s.editBar}>
-            <a href="#exercises">+ Добавить упражнение</a>
-            {undo && (
-              <button
-                onClick={() => {
-                  edits.save({ ...value, daily: undo });
-                  remember(undefined);
-                }}
-              >
-                Отменить удаление
-              </button>
-            )}
-          </div>
+        {!solo && undo && (
+          <button
+            className={s.undo}
+            onClick={() => {
+              edits.save({ ...value, daily: undo });
+              remember(undefined);
+            }}
+          >
+            Отменить удаление
+          </button>
         )}
         <Dashboard data={game} today={date} />
         {!solo && (
