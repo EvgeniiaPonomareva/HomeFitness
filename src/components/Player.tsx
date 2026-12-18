@@ -1,3 +1,5 @@
+import { recordStrength } from "../data/strength";
+import { repLabel } from "../domain/moves";
 import { useCalendar } from "../data/calendar";
 import Feedback from "./Feedback";
 import { useFeedback } from "../data/feedback";
@@ -131,13 +133,15 @@ export default function Player({
   const saveResult = calendar.save;
   useEffect(() => {
     if (plan && timer && !phase && timer.done.length > 0) {
+      if (timer.done.some((i) => list[i].stage === "Силовой блок"))
+        void recordStrength(owner, plan).catch(() => {});
       void saveResult(plan.date, {
         done: timer.done.length,
         total: list.length,
         seconds: Math.min(86400, Math.floor(timer.elapsed / 1000)),
       });
     }
-  }, [plan, timer, phase, list.length, saveResult]);
+  }, [plan, timer, phase, list, owner, saveResult]);
   if (!feedback.ratings && !session) return <p>Загрузка тренировки…</p>;
   if (!session || !timer)
     return children(
@@ -284,9 +288,7 @@ export default function Player({
           />
           {phase.manual ? (
             <>
-              <h2>
-                {ex.reps} повт.{phase.side ? " на каждую сторону" : ""}
-              </h2>
+              <h2>{repLabel(ex.name, ex.reps!)}</h2>
               <button
                 disabled={!running}
                 className={s.primary}
@@ -333,10 +335,7 @@ export default function Player({
           <strong>
             {!work
               ? ex.reps
-                ? "Затем " +
-                  ex.reps +
-                  " повт." +
-                  (phases[timer.step + 1]?.side ? " на сторону" : "")
+                ? "Затем " + repLabel(ex.name, ex.reps)
                 : "Затем " + clock(ex.seconds) + " работы"
               : list[phase.index + 1]
                 ? "Далее · " + list[phase.index + 1].name

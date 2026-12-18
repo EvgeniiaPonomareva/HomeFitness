@@ -121,7 +121,11 @@ export default function Quick(props: Props) {
                       <p>
                         Пробный результат · {goal.maximum}{" "}
                         {goal.timed ? "сек" : "повт."}
-                        {goal.side ? " на сторону" : ""}
+                        {goal.alternating
+                          ? " суммарно"
+                          : goal.side
+                            ? " на сторону"
+                            : ""}
                       </p>
                     </>
                   ) : (

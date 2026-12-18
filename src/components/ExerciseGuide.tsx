@@ -1,4 +1,4 @@
-import { additions } from "../domain/moves";
+import { additions, repLabel } from "../domain/moves";
 import { useId, useRef } from "react";
 import { X } from "lucide-react";
 import s from "./ExerciseGuide.module.css";
@@ -118,7 +118,7 @@ export default function ExerciseGuide({
           <span className={s.title}>
             <span>{name}</span>
             {reps ? (
-              <small>{reps} повт.</small>
+              <small>{repLabel(name, reps)}</small>
             ) : (
               seconds !== undefined && <small>{seconds} сек</small>
             )}

@@ -15,7 +15,7 @@ const phases = sequence(
 const initial = start(0);
 const at = (ms: number) => advance(phases, initial, ms);
 it("включает подготовку, 9 пауз и три перехода", () => {
-  expect(clock(remaining(phases, initial))).toBe("17:35");
+  expect(clock(remaining(phases, initial))).toBe("17:20");
   expect(
     phases.filter((p) => p.kind === "rest" && p.seconds === 15),
   ).toHaveLength(6);
@@ -29,7 +29,7 @@ it("догоняет реальное время без накопления т�
   expect(at(65001)).toMatchObject({ step: 2, offset: 15001, done: [0] });
   expect(at(185000)).toMatchObject({ step: 5, offset: 0 });
   expect(at(1200000).done).toHaveLength(16);
-  expect(at(1200000).elapsed).toBe(1055000);
+  expect(at(1200000).elapsed).toBe(1040000);
   expect(remaining(phases, at(1200000))).toBe(0);
 });
 it("исключает паузу из обоих таймеров", () => {
@@ -54,7 +54,7 @@ it("подаёт сигнал только при переходе границ�
   expect(cue(phases, at(2000), at(2050))).toBeNull();
   expect(cue(phases, at(4999), at(5000))).toBe("start");
   expect(cue(phases, at(49000), at(50000))).toBe("start");
-  expect(cue(phases, at(50000), at(1055000))).toBe("end");
+  expect(cue(phases, at(50000), at(1040000))).toBe("end");
   const side = phases.findIndex((p) => p.side);
   expect(
     cue(

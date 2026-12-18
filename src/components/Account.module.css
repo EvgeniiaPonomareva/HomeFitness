@@ -153,3 +153,15 @@
   border-radius: 12px;
   font-size: 18px;
 }
+.content input::placeholder {
+  color: rgb(22 63 54 / 70%);
+  opacity: 1;
+  font-size: 14px;
+}
+.content .help {
+  text-align: left;
+  max-width: none;
+  line-height: 1.45;
+  color: var(--muted);
+  margin: 6px 0 0;
+}

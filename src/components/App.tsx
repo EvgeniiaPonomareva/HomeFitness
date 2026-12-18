@@ -1,3 +1,8 @@
+import { ReleaseNotice } from "./ReleaseNotice";
+import { fresh } from "../domain/setup";
+import Setup from "./Setup";
+import { useSetup } from "../data/setup";
+import { localProfile } from "../data/profile";
 import Order from "./Order";
 import { useEdits } from "../data/edits";
 import { append, type Draft } from "../domain/edit";
@@ -46,11 +51,14 @@ const today = () => new Date().toLocaleDateString("sv-SE");
 
 export default function App() {
   const [account, setAccount] = useState<Session | null>();
-  const [loginPage, showLogin] = useState(location.hash === "#login");
+  const [transfer, setTransfer] = useState(false);
+  const [loginPage, showLogin] = useState(
+    ["#login", "#register"].includes(location.hash),
+  );
   const [loginFailed, setLoginFailed] = useState(false);
   useEffect(() => {
     const route = () => {
-      showLogin(location.hash === "#login");
+      showLogin(["#login", "#register"].includes(location.hash));
       setLoginFailed(false);
     };
     window.addEventListener("hashchange", route);
@@ -80,20 +88,30 @@ export default function App() {
   if (loginPage && !account)
     return (
       <Account
+        register={location.hash === "#register"}
         failed={loginFailed}
-        signedIn={(session, registered) => {
+        signedIn={async (session, registered) => {
+          if (registered && transfer && location.hash === "#register") {
+            try {
+              const { settings } = await localProfile("guest");
+              if (settings)
+                await localProfile(session.owner, { settings, dirty: true });
+            } catch {
+              window.alert(
+                "Профиль остался на устройстве. Не удалось перенести настройки в аккаунт.",
+              );
+            }
+          }
           remember(session);
-          history.replaceState(
-            null,
-            "",
-            registered ? "#profile" : location.pathname,
-          );
+          history.replaceState(null, "", location.pathname);
           setAccount(session);
+          setTransfer(false);
           showLogin(false);
           setLoginFailed(false);
         }}
         back={() => {
           history.replaceState(null, "", location.pathname);
+          setTransfer(false);
           showLogin(false);
           setLoginFailed(false);
         }}
@@ -104,6 +122,10 @@ export default function App() {
       {(launch, ratings, feedbackMessage, calendar) => (
         <Today
           key={date}
+          registerGuest={() => {
+            setTransfer(true);
+            location.hash = "#register";
+          }}
           ratings={ratings}
           calendar={calendar}
           feedbackMessage={feedbackMessage}
@@ -120,6 +142,7 @@ export default function App() {
   );
 }
 function Today({
+  registerGuest,
   calendar,
   ratings,
   feedbackMessage,
@@ -128,6 +151,7 @@ function Today({
   date,
   launch,
 }: {
+  registerGuest: () => void;
   calendar: ReturnType<typeof useCalendar>;
   ratings: Ratings;
   feedbackMessage: string;
@@ -151,12 +175,15 @@ function Today({
   const [expanded, setExpanded] = useState(false);
   const {
     plan: seed,
+    previous,
+    playedToday,
     failed,
     status,
     busy,
     regenerate,
   } = usePlan(account, date);
   const profile = useProfile(account);
+  const setup = useSetup(account?.owner ?? "guest");
   const game = rewards(date, calendar.results, ratings, profile.settings?.days);
   const result = calendar.results[date];
   const completed = result && result.done === result.total ? date : undefined;
@@ -215,6 +242,49 @@ function Today({
     setRoute("");
     window.scrollTo(0, 0);
   }
+  const draft = setup.draft;
+  if (!profile.ready || !draft || (!profile.settings && profile.busy))
+    return <p>Загрузка профиля…</p>;
+  if (draft.restarting || (!profile.settings && !draft.skipped)) {
+    if (!seed) return <p>Загрузка тренировки…</p>;
+    return (
+      <Setup
+        draft={draft}
+        seed={seed}
+        previous={previous}
+        guest={!account}
+        load={loadStep(ratings, date)}
+        failed={setup.failed}
+        write={(next) => {
+          if (next.skipped && draft.restarting) {
+            setup.write();
+            window.scrollTo(0, 0);
+            return;
+          }
+          setup.write(next);
+          if (next.skipped) back();
+        }}
+        reminders={
+          <Reminders
+            account={account}
+            days={draft.answers.days}
+            completed={completed}
+            game={game}
+          />
+        }
+        finish={async (answers, register) => {
+          await profile.save(answers);
+          if (draft.restarting) {
+            remember(undefined);
+            edits.save({ draft: edits.value?.draft });
+          }
+          setup.write();
+          back();
+          if (register) registerGuest();
+        }}
+      />
+    );
+  }
   return (
     <div className={s.shell}>
       {content()}
@@ -248,9 +318,37 @@ function Today({
       );
     }
     if (route === "#profile") {
+      if (!profile.settings)
+        return (
+          <main className={s.page}>
+            <h1>Профиль</h1>
+            <button
+              className={s.configure}
+              onClick={() => setup.write({ ...setup.draft!, skipped: false })}
+            >
+              Настроить тренировки
+            </button>
+            {account ? (
+              <button onClick={leave}>Выйти</button>
+            ) : (
+              <button
+                type="button"
+                className={s.signIn}
+                onClick={() => {
+                  location.hash = "#login";
+                }}
+              >
+                Войти
+              </button>
+            )}
+          </main>
+        );
       if (!profile.ready || profile.busy) return <p>Загрузка профиля…</p>;
       return (
         <Profile
+          restart={() =>
+            setup.write({ ...fresh, restarting: true, step: "format" })
+          }
           reminders={
             days ? (
               <Reminders
@@ -275,7 +373,13 @@ function Today({
       return <p>Загрузка тренировки…</p>;
     const solo = profile.settings?.soloId != null && !edits.value.daily;
     const step = loadStep(ratings, date);
-    const custom = personalize(seed, profile.settings ?? undefined, step);
+    const custom = personalize(
+      seed,
+      profile.settings ?? undefined,
+      step,
+      edits.value.avoid ?? previous,
+      edits.value.replaced,
+    );
     const value = edits.value;
     const plan = value.daily ?? prescribe(custom.plan, step);
     const draft = value.draft ?? { blocks: plan.blocks, selected: [] };
@@ -349,6 +453,24 @@ function Today({
           <img src={import.meta.env.BASE_URL + "icon.svg"} width="38" alt="" />
           HomeFitness
         </header>
+        <ReleaseNotice owner={account?.owner ?? "guest"} />
+        {!profile.settings && (
+          <button
+            className={s.configure}
+            onClick={() =>
+              setup.write({
+                ...setup.draft!,
+                step:
+                  setup.draft!.step === "welcome"
+                    ? "format"
+                    : setup.draft!.step,
+                skipped: false,
+              })
+            }
+          >
+            Настроить тренировки под себя <ChevronDown size={18} />
+          </button>
+        )}
         {account && (
           <div role="status" className={s.note}>
             {value.daily ? "Изменения плана на этом устройстве" : status}
@@ -407,7 +529,17 @@ function Today({
               disabled={busy}
               onClick={() => {
                 remember(undefined);
-                edits.save({ draft: value.draft });
+                edits.save({
+                  draft: value.draft,
+                  avoid: playedToday ?? previous,
+                  replaced: [
+                    ...new Set(
+                      plan.blocks
+                        .find((b) => b.stage === "Силовой блок")
+                        ?.exercises.map((e) => e.name),
+                    ),
+                  ],
+                });
                 regenerate();
               }}
             >

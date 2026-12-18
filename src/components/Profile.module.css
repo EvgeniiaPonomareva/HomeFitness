@@ -182,3 +182,9 @@
 .page fieldset[hidden] {
   display: none;
 }
+.page .reset {
+  width: 100%;
+  color: #983f36;
+  margin-top: var(--md);
+  padding: var(--md);
+}

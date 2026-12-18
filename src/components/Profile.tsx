@@ -25,7 +25,7 @@ const steps = [
 const fmt = (n: number) => String(n).replace(".", ",") + " кг";
 const toggle = <T,>(a: T[], v: T) =>
   a.includes(v) ? a.filter((x) => x !== v) : [...a, v];
-function Weights({
+export function Weights({
   title,
   values,
   change,
@@ -82,6 +82,7 @@ function Weights({
   );
 }
 export default function Profile({
+  restart,
   reminders,
   leave,
   settings,
@@ -92,6 +93,7 @@ export default function Profile({
   reload,
   guest,
 }: {
+  restart: () => void;
   reminders: React.ReactNode;
   leave: () => void;
   settings?: Settings;
@@ -478,6 +480,22 @@ export default function Profile({
       <button className={s.skip} onClick={back}>
         {settings ? "Отменить изменения" : "Настроить позже"}
       </button>
+      {step === 6 && (
+        <button
+          className={s.reset}
+          disabled={busy || saving}
+          onClick={() => {
+            if (
+              window.confirm(
+                "Настроить тренировки заново?\n\nПосле сохранения новых ответов обновятся профиль и план на сегодня. История и оценки сохранятся. Если изменить дни занятий, серии и достижения могут пересчитаться.",
+              )
+            )
+              restart();
+          }}
+        >
+          Сбросить настройки
+        </button>
+      )}
     </main>
   );
 }

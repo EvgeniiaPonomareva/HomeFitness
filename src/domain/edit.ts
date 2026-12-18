@@ -2,7 +2,12 @@ import { prescribe } from "./progress";
 import type { DailyWorkout, Exercise } from "./workout";
 
 export type Draft = { blocks: DailyWorkout["blocks"]; selected: boolean[] };
-export type Edits = { daily?: DailyWorkout; draft?: Draft };
+export type Edits = {
+  replaced?: string[];
+  avoid?: string[];
+  daily?: DailyWorkout;
+  draft?: Draft;
+};
 export function move(list: Exercise[], from: number, to: number) {
   if (!list[from] || !list[to] || from === to) return list;
   const next = list.slice();

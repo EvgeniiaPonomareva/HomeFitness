@@ -1,0 +1,52 @@
+.card {
+  position: relative;
+  margin-bottom: var(--md);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(110deg, #effacb, var(--surface));
+}
+.card summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sm);
+  min-height: 52px;
+  padding: var(--sm) 0 var(--sm) var(--md);
+  margin-right: 48px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 800;
+  list-style: none;
+}
+.card summary::-webkit-details-marker {
+  display: none;
+}
+.card svg {
+  flex-shrink: 0;
+}
+.card details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.card .close {
+  position: absolute;
+  right: var(--xs);
+  top: var(--xs);
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+}
+.notes {
+  padding: 0 var(--md) var(--md);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.notes p {
+  margin: 0 0 12px;
+}
+.card .notes button {
+  background: var(--ink);
+  color: var(--lime);
+  min-height: 44px;
+  width: 100%;
+  justify-content: center;
+  border-radius: 14px;
+}

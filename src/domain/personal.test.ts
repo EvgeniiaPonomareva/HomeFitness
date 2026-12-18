@@ -1,7 +1,13 @@
 import { it, expect } from "vitest";
 import { generate, validPlan } from "./workout";
 import { initial, choices, rests } from "./profile";
-import { allowed, personalize, equipmentLabel } from "./personal";
+import {
+  warmup,
+  cooldown,
+  allowed,
+  personalize,
+  equipmentLabel,
+} from "./personal";
 import { sequence } from "./timer";
 const seed = generate("2026-12-14");
 const p = {
@@ -67,9 +73,9 @@ it("keeps the existing cloud protocol and accepts expanded player sessions", () 
 });
 it("has unique local images and complete instructions", () => {
   const images = import.meta.glob("/public/exercises/*.webp");
-  expect(catalog).toHaveLength(87);
+  expect(catalog).toHaveLength(90);
   const photos = catalog.map((e) => guides[e.name].photo);
-  expect(new Set(photos).size).toBe(87);
+  expect(new Set(photos).size).toBe(90);
   for (const e of catalog) {
     expect(images["/public/exercises/" + guides[e.name].photo]).toBeDefined();
     expect(guides[e.name].tip.length).toBeGreaterThan(30);
@@ -176,7 +182,7 @@ it("warms up top to bottom without breaks and finishes with breathing", () => {
     ]);
     const warm = blocks[0].exercises;
     expect(warm[0].name).toBe("Мягкие повороты головы");
-    expect(warm.at(-1)?.name).toBe("Круги стопой");
+    expect([catalog[24].name, catalog[25].name]).toContain(warm[5].name);
     expect(
       sequence(warm)
         .slice(1)
@@ -194,9 +200,130 @@ it("finishes strength on the mat without returning to standing between sets", ()
   );
   expect(floor).toContain(true);
   expect(floor.slice(floor.indexOf(true)).every(Boolean)).toBe(true);
-  expect(
-    plan.blocks[2].exercises.every((e) =>
-      equipmentLabel(e.name, p).includes("Коврик"),
-    ),
-  ).toBe(true);
+  const positions = plan.blocks[2].exercises.map((e) =>
+    Number(equipmentLabel(e.name, p).includes("Коврик")),
+  );
+  expect(positions).toEqual([...positions].sort());
+});
+it("avoids the previous strength block even with the same draw after a weekend", () => {
+  for (const profile of [
+    p,
+    equipped,
+    { ...p, gear: [], limits: choices.limits },
+  ]) {
+    let recent: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const day = personalize(
+        { ...seed, date: "2026-12-" + (14 + i) },
+        profile,
+        0,
+        recent,
+      );
+      expect(day.names.length).toBeGreaterThan(0);
+      expect(day.names.some((name) => recent.includes(name))).toBe(false);
+      expect(day.names.every((name) => allowed(name, profile))).toBe(true);
+      recent = day.names;
+    }
+  }
+});
+it("keeps a safe fallback when all allowed variants appeared before", () => {
+  const settings = { ...p, gear: [], limits: choices.limits };
+  const day = personalize(
+    seed,
+    settings,
+    0,
+    catalog.map((ex) => ex.name),
+  );
+  expect(day.names.length).toBeGreaterThan(0);
+  expect(day.names.every((name) => allowed(name, settings))).toBe(true);
+});
+
+it("matches stretches to strength work and leaves five seconds between them", () => {
+  for (const [ids, expected] of [
+    [[11], [15, 78, 89]],
+    [[12], [87, 88]],
+    [[14], [17]],
+    [[10], [79, 87]],
+  ] as const) {
+    const end = cooldown(
+      ids.map((i) => catalog[i]),
+      { ...p, gear: [] },
+      270,
+    );
+    expect(new Set(end.slice(0, -1).map((e) => e.name))).toEqual(
+      new Set(expected.map((i) => catalog[i].name)),
+    );
+    expect(end.at(-1)).toBe(catalog[86]);
+    expect(
+      sequence(end, 60)
+        .filter((x) => x.kind === "rest")
+        .map((x) => x.seconds),
+    ).toEqual(Array(end.length - 1).fill(5));
+  }
+});
+it("excludes the displayed block as well as the completed one on shuffle", () => {
+  const draw = generate(seed.date, undefined, () => 0);
+  const last = ["Выпады назад", "Отжимания от стены"];
+  const shown = ["Приседания", "Тяга гантелей в наклоне", "Мёртвый жук"];
+  const { names } = personalize(draw, equipped, 0, last, shown);
+  expect(names.length).toBeGreaterThanOrEqual(3);
+  expect(names.filter((n) => [...shown, ...last].includes(n))).toEqual([]);
+});
+it("stretches thighs, glutes, back and torso after squats, rows and dead bugs", () => {
+  const sets = ["Приседания", "Тяга гантелей в наклоне", "Мёртвый жук"].map(
+    (name) => catalog.find((e) => e.name === name)!,
+  );
+  const end = cooldown(sets, equipped, 260);
+  expect(end.map((e) => e.name)).toEqual(
+    expect.arrayContaining([
+      "Растяжка передней поверхности бедра",
+      "Наклоны в стороны",
+      "Поза ребёнка",
+    ]),
+  );
+  expect(end.map((e) => e.name)).not.toContain("Растяжка трицепса");
+  expect(end.every((e) => ![76, 77].includes(catalog.indexOf(e)))).toBe(true);
+  expect(end.at(-1)).toBe(catalog[18]);
+});
+
+it("varies mobility on shuffle but keeps a saved draw stable", () => {
+  const draw = generate(seed.date, undefined, () => 0);
+  const next = generate(seed.date, draw, () => 0);
+  const first = (d: typeof draw) =>
+    personalize(d, p).plan.blocks[0].exercises.slice(0, 6);
+  expect(first(draw)).toEqual(first(draw));
+  expect(first(next)).not.toEqual(first(draw));
+});
+it("prepares the movements in the actual strength block without weights or rep targets", () => {
+  for (let variant = 0; variant < 5; variant++) {
+    const profile = { ...p, limits: choices.limits, gear: [] };
+    const prep = (ids: number[]) => {
+      const list = warmup(
+        ids.map((i) => catalog[i]),
+        profile,
+        variant,
+      );
+      expect(new Set(list.map((e) => e.name)).size).toBe(10);
+      expect(
+        list.every(
+          (e) =>
+            allowed(e.name, profile) &&
+            !equipmentLabel(e.name) &&
+            e.stage === "Разминка" &&
+            e.seconds === 30 &&
+            !e.reps,
+        ),
+      ).toBe(true);
+      return list.slice(6).map((e) => e.name);
+    };
+    expect(prep([10, 12])).toEqual(
+      expect.arrayContaining(["Махи ногой в сторону", "Полуприсед"]),
+    );
+    expect(prep([56, 69])).toEqual(
+      expect.arrayContaining([
+        "Сведение лопаток",
+        "Колено к противоположному локтю",
+      ]),
+    );
+  }
 });

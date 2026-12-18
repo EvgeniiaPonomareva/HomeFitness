@@ -1,3 +1,4 @@
+import { previousStrength } from "./strength";
 import { useEffect, useState } from "react";
 import { generate } from "../domain/workout";
 import { sync, type Account, SyncError } from "./cloud";
@@ -5,6 +6,8 @@ import { cache, snapshot, writePlan, type Snapshot } from "./plans";
 
 export function usePlan(account: Account | null, date: string) {
   const owner = account?.owner ?? "guest";
+  const [playedToday, setPlayedToday] = useState<string[]>();
+  const [previous, setPrevious] = useState<string[]>([]);
   const [value, setValue] = useState<Snapshot>();
   const [failed, setFailed] = useState(false);
   const [status, setStatus] = useState("Синхронизация…");
@@ -15,9 +18,17 @@ export function usePlan(account: Account | null, date: string) {
     const refresh = () => retry((i) => i + 1);
     async function run() {
       if (!value) {
-        const saved = await snapshot(owner, date);
+        const [saved, names] = await Promise.all([
+          snapshot(owner, date),
+          previousStrength(owner, date).catch(() => ({
+            previous: [],
+            today: undefined,
+          })),
+        ]);
         if (active) {
           setBusy(!!account);
+          setPrevious(names.previous);
+          setPlayedToday(names.today);
           setValue(saved);
         }
         return;
@@ -83,6 +94,8 @@ export function usePlan(account: Account | null, date: string) {
   }, [account, owner, date, attempt, !!value]);
   return {
     plan: value?.plan,
+    previous,
+    playedToday,
     failed,
     status,
     busy,

@@ -1,4 +1,4 @@
-import { byName } from "./moves";
+import { byName, alternates, repLabel, shownReps } from "./moves";
 import type { DailyWorkout, Exercise } from "./workout";
 export type Rating = -1 | 0 | 1;
 export type Ratings = Record<string, Rating>;
@@ -39,16 +39,19 @@ export function target(ex: Exercise, step: number) {
       suffix +
       ". Затем отдых."
     );
+  if (alternates(ex.name))
+    return "До " + repLabel(ex.name, repetitions(ex, step)!) + ".";
   return "До " + repetitions(ex, step) + " повт." + suffix + ".";
 }
 export function repetitions(ex: Exercise, step: number) {
   if (ex.stage !== "Силовой блок" || holds.includes(ex.name)) return undefined;
   const side = byName.get(ex.name)?.flags.includes("side");
   const seconds = ex.seconds / (side ? 2 : 1);
-  return Math.max(
+  const count = Math.max(
     1,
     Math.min(15, Math.floor(seconds / 3), Math.floor(seconds / 5) + step),
   );
+  return alternates(ex.name) ? 2 * shownReps(ex.name, count) : count;
 }
 export function prescribe(plan: DailyWorkout, step: number): DailyWorkout {
   return {
