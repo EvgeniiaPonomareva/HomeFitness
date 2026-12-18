@@ -1,3 +1,4 @@
+import { fresh } from "../domain/setup";
 import Setup from "./Setup";
 import { useSetup } from "../data/setup";
 import { localProfile } from "../data/profile";
@@ -241,7 +242,7 @@ function Today({
   const draft = setup.draft;
   if (!profile.ready || !draft || (!profile.settings && profile.busy))
     return <p>Загрузка профиля…</p>;
-  if (!profile.settings && !draft.skipped) {
+  if (draft.restarting || (!profile.settings && !draft.skipped)) {
     if (!seed) return <p>Загрузка тренировки…</p>;
     return (
       <Setup
@@ -251,6 +252,11 @@ function Today({
         load={loadStep(ratings, date)}
         failed={setup.failed}
         write={(next) => {
+          if (next.skipped && draft.restarting) {
+            setup.write();
+            window.scrollTo(0, 0);
+            return;
+          }
           setup.write(next);
           if (next.skipped) back();
         }}
@@ -264,6 +270,10 @@ function Today({
         }
         finish={async (answers, register) => {
           await profile.save(answers);
+          if (draft.restarting) {
+            remember(undefined);
+            edits.save({ draft: edits.value?.draft });
+          }
           setup.write();
           back();
           if (register) registerGuest();
@@ -332,6 +342,9 @@ function Today({
       if (!profile.ready || profile.busy) return <p>Загрузка профиля…</p>;
       return (
         <Profile
+          restart={() =>
+            setup.write({ ...fresh, restarting: true, step: "format" })
+          }
           reminders={
             days ? (
               <Reminders

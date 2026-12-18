@@ -36,8 +36,10 @@ export default function Setup({
   failed: boolean;
 }) {
   const { step, solo, answers: p } = draft;
-  const steps = path(solo),
+  const steps = path(solo, draft.restarting),
     pos = steps.indexOf(step);
+  const welcome = step === "welcome";
+  const number = pos + (draft.restarting ? 1 : 0);
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
   useEffect(() => {
@@ -96,7 +98,7 @@ export default function Setup({
   const durations = preview ? blockMinutes(preview.budgets, p.minutes) : [];
   return (
     <main className={base.page + " " + s.setup}>
-      {pos === 0 ? (
+      {welcome ? (
         <div className={s.logo}>
           <img src={import.meta.env.BASE_URL + "icon.svg"} width="36" alt="" />
           HomeFitness
@@ -104,22 +106,26 @@ export default function Setup({
       ) : (
         <header>
           <button
-            disabled={busy}
+            disabled={busy || pos === 0}
             onClick={() => change({ step: steps[pos - 1] })}
           >
             <ArrowLeft size={18} />
             Назад
           </button>
           <span>
-            {pos} из {steps.length - 1}
+            {number} из {draft.restarting ? steps.length : steps.length - 1}
           </span>
           <button disabled={busy} onClick={() => change({ skipped: true })}>
-            Позже
+            {draft.restarting ? "Отмена" : "Позже"}
           </button>
         </header>
       )}
-      {pos > 0 && (
-        <progress value={pos} max={steps.length - 1} aria-label="Настройка" />
+      {!welcome && (
+        <progress
+          value={number}
+          max={draft.restarting ? steps.length : steps.length - 1}
+          aria-label="Настройка"
+        />
       )}
       <div className={s.body} key={step}>
         {step === "welcome" && <div className={s.landscape} />}
@@ -287,9 +293,11 @@ export default function Setup({
               )}
             </div>
             <p>
-              {guest
-                ? "Без регистрации профиль останется на этом устройстве. С аккаунтом он будет доступен и на других."
-                : "Ответы можно изменить в профиле."}
+              {draft.restarting
+                ? "Напоминания можно изменить в профиле."
+                : guest
+                  ? "Без регистрации профиль останется на этом устройстве. С аккаунтом он будет доступен и на других."
+                  : "Ответы можно изменить в профиле."}
             </p>
           </>
         )}
@@ -298,22 +306,24 @@ export default function Setup({
         {failed && <small>Черновик не сохраняется на устройстве.</small>}
         {error && <p role="alert">{error}</p>}
         <button className={s.primary} disabled={busy} onClick={() => next()}>
-          {!pos
+          {welcome
             ? "Начать настройку"
             : step === "preview"
-              ? guest
-                ? "Продолжить без регистрации"
-                : "К тренировке"
+              ? draft.restarting
+                ? "Сохранить настройки"
+                : guest
+                  ? "Продолжить без регистрации"
+                  : "К тренировке"
               : "Продолжить"}
           <ArrowRight size={18} />
         </button>
-        {guest && !pos && <a href="#login">Уже есть аккаунт? Войти</a>}
-        {guest && step === "preview" && (
+        {guest && welcome && <a href="#login">Уже есть аккаунт? Войти</a>}
+        {guest && !draft.restarting && step === "preview" && (
           <button disabled={busy} onClick={() => next(true)}>
             Создать аккаунт
           </button>
         )}
-        {!pos && (
+        {welcome && (
           <button onClick={() => change({ skipped: true })}>Пропустить</button>
         )}
       </div>

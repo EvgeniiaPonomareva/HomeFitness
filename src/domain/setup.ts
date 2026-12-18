@@ -18,6 +18,7 @@ export const titles = {
 };
 export type Step = keyof typeof titles;
 export type Setup = {
+  restarting?: boolean;
   step: Step;
   solo: boolean;
   answers: Profile;
@@ -29,10 +30,12 @@ export const fresh: Setup = {
   answers: initial,
   skipped: false,
 };
-export function path(solo: boolean) {
-  return (Object.keys(titles) as Step[]).filter((step) =>
-    solo ? step !== "minutes" && step !== "focus" : step !== "exercise",
-  );
+export function path(solo: boolean, restarting = false) {
+  return (Object.keys(titles) as Step[])
+    .filter((step) => !restarting || (step !== "welcome" && step !== "alerts"))
+    .filter((step) =>
+      solo ? step !== "minutes" && step !== "focus" : step !== "exercise",
+    );
 }
 export function selected(p: Profile) {
   const item = p.soloId == null ? undefined : catalog[p.soloId];

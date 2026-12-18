@@ -47,3 +47,12 @@ it("shows whole minutes including preparation and variable cooldown", () => {
   expect(blockMinutes([300, 175, 120], 10)).toEqual([5, 3, 2]);
   expect(blockMinutes([300, 705, 190], 20)).toEqual([5, 12, 3]);
 });
+it("starts reset with a blank format choice and leaves notification settings alone", () => {
+  for (const solo of [true, false]) {
+    const steps = path(solo, true);
+    expect(steps[0]).toBe("format");
+    expect(steps.at(-1)).toBe("preview");
+    expect(steps).not.toContain("alerts");
+    expect(steps.includes("exercise")).toBe(solo);
+  }
+});
