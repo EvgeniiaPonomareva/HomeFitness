@@ -212,3 +212,17 @@
   white-space: nowrap;
   z-index: 5;
 }
+.page .configure {
+  width: 100%;
+  justify-content: space-between;
+  padding: var(--md);
+  background: var(--lime);
+  border-radius: 16px;
+  margin-bottom: var(--md);
+  font-size: 15px;
+  text-align: left;
+}
+.configure svg {
+  transform: rotate(-90deg);
+  flex: none;
+}

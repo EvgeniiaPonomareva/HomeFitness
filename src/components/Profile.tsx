@@ -25,7 +25,7 @@ const steps = [
 const fmt = (n: number) => String(n).replace(".", ",") + " кг";
 const toggle = <T,>(a: T[], v: T) =>
   a.includes(v) ? a.filter((x) => x !== v) : [...a, v];
-function Weights({
+export function Weights({
   title,
   values,
   change,

@@ -18,15 +18,17 @@ const actions = {
   recover: "Изменить пароль",
 };
 export default function Account({
+  register,
   failed,
   back,
   signedIn,
 }: {
+  register?: boolean;
   failed: boolean;
   back: () => void;
   signedIn: (session: Session, registered?: boolean) => void;
 }) {
-  const [mode, setMode] = useState<Mode>("login");
+  const [mode, setMode] = useState<Mode>(register ? "register" : "login");
   const [message, setMessage] = useState(
     failed ? "Войдите заново, чтобы продолжить." : "",
   );
@@ -129,12 +131,24 @@ export default function Account({
                     value={login}
                     onChange={(e) => setLogin(e.target.value)}
                     required
+                    minLength={3}
+                    aria-describedby={
+                      mode === "register" ? "login-help" : undefined
+                    }
                     maxLength={32}
                     placeholder={
-                      mode === "register" ? "Придумай псевдоним" : "Введи логин"
+                      mode === "register"
+                        ? "А–Я, A–Z, 0–9, - и _"
+                        : "Введи логин"
                     }
                   />
                 </label>
+                {mode === "register" && (
+                  <small id="login-help" className={s.help}>
+                    От 3 до 32 символов. Русские и английские буквы, цифры,
+                    дефис и подчёркивание.
+                  </small>
+                )}
                 {mode === "recover" && (
                   <label>
                     Одноразовый код
@@ -155,10 +169,13 @@ export default function Account({
                     name="password"
                     type={visible ? "text" : "password"}
                     required
+                    aria-describedby={
+                      mode !== "login" ? "password-help" : undefined
+                    }
                     minLength={12}
                     maxLength={128}
                     placeholder={
-                      mode === "login" ? "Введи пароль" : "Не менее 12 символов"
+                      mode === "login" ? "Введи пароль" : "12–128 символов"
                     }
                     autoComplete={
                       mode === "login" ? "current-password" : "new-password"
@@ -172,6 +189,12 @@ export default function Account({
                     {visible ? <EyeOff size={19} /> : <Eye size={19} />}
                   </button>
                 </div>
+                {mode !== "login" && (
+                  <small id="password-help" className={s.help}>
+                    Подойдут любые символы, включая пробелы, цифры и знаки
+                    препинания.
+                  </small>
+                )}
                 {mode !== "login" && (
                   <label>
                     Повтори пароль

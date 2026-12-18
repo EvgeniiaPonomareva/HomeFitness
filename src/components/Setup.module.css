@@ -1,0 +1,141 @@
+.setup.setup {
+  max-width: 520px;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  padding: var(--md) var(--lg) 0;
+}
+.logo,
+.options button,
+.days button,
+.bottom button,
+.bottom a {
+  display: flex;
+  align-items: center;
+  gap: var(--sm);
+}
+.logo {
+  font-size: 20px;
+  font-weight: 850;
+  margin: var(--md) 0;
+}
+.setup progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--ink);
+  margin: var(--md) 0;
+}
+.landscape,
+.plan {
+  border-radius: 26px;
+  background: var(--ink) url(/hills.svg) right bottom/cover no-repeat;
+}
+.landscape {
+  aspect-ratio: 1.75;
+  margin: var(--lg) 0;
+}
+.plan {
+  padding: var(--lg);
+  color: white;
+  line-height: 1.65;
+  background:
+    linear-gradient(110deg, #123b30, #194438d9),
+    url(/hills.svg) center/cover;
+}
+.plan strong {
+  font-size: 21px;
+}
+.plan hr {
+  border: 0;
+  border-top: 1px solid #ffffff50;
+  margin: var(--md) 0;
+}
+.plan p {
+  color: white;
+  margin: var(--md) 0 0;
+}
+.body {
+  flex: 1;
+}
+.body h1 {
+  margin: var(--md) 0 var(--lg);
+  line-height: 1.2;
+  font-size: clamp(26px, 7vw, 34px);
+  overflow-wrap: anywhere;
+}
+.body h2 {
+  font-size: 18px;
+}
+.body fieldset,
+.body .plan + p {
+  margin-top: var(--lg);
+}
+.options,
+.days,
+.bottom {
+  display: grid;
+  gap: var(--sm);
+}
+.options button,
+.days button,
+.chosen {
+  justify-content: space-between;
+  text-align: left;
+  min-height: 54px;
+  font-size: 16px;
+}
+.options button span {
+  flex: 1;
+}
+.options svg,
+.days svg {
+  flex: none;
+}
+.options small {
+  display: block;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.days {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+.bottom {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  padding: var(--md) 0 max(var(--md), env(safe-area-inset-bottom));
+}
+.bottom button,
+.bottom a {
+  justify-content: center;
+  text-decoration: none;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  font-weight: 750;
+  font-size: 15px;
+}
+.bottom .primary {
+  background: var(--ink);
+  color: var(--lime);
+  min-height: 54px;
+}
+.bottom p {
+  color: #953923;
+  margin: 0;
+}
+.setup :is(button, input) {
+  scroll-margin-bottom: 175px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .body {
+    animation: appear 0.2s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}
