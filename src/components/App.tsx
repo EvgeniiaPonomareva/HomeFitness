@@ -377,6 +377,7 @@ function Today({
       profile.settings ?? undefined,
       step,
       edits.value.avoid ?? previous,
+      edits.value.replaced,
     );
     const value = edits.value;
     const plan = value.daily ?? prescribe(custom.plan, step);
@@ -528,8 +529,14 @@ function Today({
                 remember(undefined);
                 edits.save({
                   draft: value.draft,
-                  avoid:
-                    playedToday ?? (previous.length ? previous : custom.names),
+                  avoid: playedToday ?? previous,
+                  replaced: [
+                    ...new Set(
+                      plan.blocks
+                        .find((b) => b.stage === "Силовой блок")
+                        ?.exercises.map((e) => e.name),
+                    ),
+                  ],
                 });
                 regenerate();
               }}

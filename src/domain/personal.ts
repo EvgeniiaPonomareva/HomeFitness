@@ -177,6 +177,7 @@ export function personalize(
   p: Profile = guest,
   step = 0,
   previous: readonly string[] = [],
+  replaced: readonly string[] = [],
 ) {
   const { next, targets, restDay } = schedule(seed.date, p);
   const transition = Math.max(30, p.rest);
@@ -217,7 +218,7 @@ export function personalize(
   ];
   // Prefer one fresh variant per movement family. If the pool is narrow,
   // use the other allowed variants before bringing back a previous exercise.
-  const recent = new Set(previous);
+  const recent = new Set([...previous, ...replaced]);
   const groups = families.map((ids) =>
     ids.map((id) => catalog[id]).filter((ex) => allowed(ex.name, p)),
   );
@@ -242,6 +243,12 @@ export function personalize(
       if (!pool.includes(ex)) pool.push(ex);
     };
     if (pool.length < 3) spare.forEach(add);
+    // Keep the last completed workout excluded even if every alternative was previewed.
+    if (!pool.length)
+      groups
+        .flat()
+        .filter((e) => !previous.includes(e.name))
+        .forEach(add);
     if (!pool.length) groups.flat().forEach(add);
   }
   const whole = [
@@ -337,9 +344,11 @@ export function personalize(
 export function cooldown(sets: Exercise[], p: Profile, seconds: number) {
   const load = new Map<string, number>();
   for (const ex of sets)
-    muscles[ex.name]?.forEach((m, i) =>
-      load.set(m, (load.get(m) ?? 0) + (i === 0 ? 2 : 1)),
-    );
+    muscles[ex.name]?.forEach((m, i) => {
+      // Rows work the elbow flexors. The arm stretch in the catalog targets triceps.
+      if (m === "Руки" && ex.name === "Тяга гантелей в наклоне") return;
+      load.set(m, (load.get(m) ?? 0) + (i === 0 ? 2 : 1));
+    });
   const candidates = catalog.filter(
     (e) =>
       e.stage === "Заминка" &&

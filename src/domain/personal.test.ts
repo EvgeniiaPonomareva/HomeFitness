@@ -255,3 +255,27 @@ it("matches stretches to strength work and leaves five seconds between them", ()
     ).toEqual(Array(end.length - 1).fill(5));
   }
 });
+it("excludes the displayed block as well as the completed one on shuffle", () => {
+  const draw = generate(seed.date, undefined, () => 0);
+  const last = ["Выпады назад", "Отжимания от стены"];
+  const shown = ["Приседания", "Тяга гантелей в наклоне", "Мёртвый жук"];
+  const { names } = personalize(draw, equipped, 0, last, shown);
+  expect(names.length).toBeGreaterThanOrEqual(3);
+  expect(names.filter((n) => [...shown, ...last].includes(n))).toEqual([]);
+});
+it("stretches thighs, glutes, back and torso after squats, rows and dead bugs", () => {
+  const sets = ["Приседания", "Тяга гантелей в наклоне", "Мёртвый жук"].map(
+    (name) => catalog.find((e) => e.name === name)!,
+  );
+  const end = cooldown(sets, equipped, 260);
+  expect(end.map((e) => e.name)).toEqual(
+    expect.arrayContaining([
+      "Растяжка передней поверхности бедра",
+      "Наклоны в стороны",
+      "Поза ребёнка",
+    ]),
+  );
+  expect(end.map((e) => e.name)).not.toContain("Растяжка трицепса");
+  expect(end.every((e) => ![76, 77].includes(catalog.indexOf(e)))).toBe(true);
+  expect(end.at(-1)).toBe(catalog[18]);
+});
