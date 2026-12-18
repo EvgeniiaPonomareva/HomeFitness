@@ -139,3 +139,32 @@
     }
   }
 }
+.summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sm) var(--md);
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.summary div {
+  display: contents;
+}
+.summary dd {
+  text-align: right;
+  font-weight: 700;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.plan :is(b, strong) + .summary {
+  margin-top: 12px;
+}
+@media (max-width: 359px) {
+  .plan {
+    padding: var(--md);
+  }
+  .summary {
+    font-size: 14px;
+    column-gap: var(--sm);
+  }
+}

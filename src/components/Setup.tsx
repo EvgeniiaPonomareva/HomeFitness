@@ -5,6 +5,7 @@ import { catalog, type DailyWorkout } from "../domain/workout";
 import { personalize } from "../domain/personal";
 import {
   answerError,
+  blockMinutes,
   path,
   selected,
   titles,
@@ -92,6 +93,7 @@ export default function Setup({
   const item = selected(p);
   const preview =
     step === "preview" && !solo ? personalize(seed, p, load) : null;
+  const durations = preview ? blockMinutes(preview.budgets, p.minutes) : [];
   return (
     <main className={base.page + " " + s.setup}>
       {pos === 0 ? (
@@ -247,23 +249,35 @@ export default function Setup({
         {step === "preview" && (
           <>
             <div className={s.plan}>
-              <strong>
-                {solo ? item?.name : p.minutes + " мин · " + p.level}
-              </strong>
-              <div>
-                {choices.days.filter((d) => p.days.includes(d)).join(" · ")}
-              </div>
+              {solo && <strong>{item?.name}</strong>}
+              <dl className={s.summary}>
+                <dt>{p.goals.length === 1 ? "Цель" : "Цели"}</dt>
+                <dd>{p.goals.join(", ")}</dd>
+                <dt>Уровень</dt>
+                <dd>{p.level}</dd>
+                <dt>Расписание</dt>
+                <dd>
+                  {choices.days.filter((d) => p.days.includes(d)).join(", ")}
+                </dd>
+                {preview && (
+                  <>
+                    <dt>Длительность</dt>
+                    <dd>{p.minutes} мин</dd>
+                  </>
+                )}
+              </dl>
               {preview ? (
                 <>
                   <hr />
-                  {preview.plan.blocks.map((b) => (
-                    <div key={b.stage}>
-                      {b.stage} · {b.exercises.length} упр.
-                    </div>
-                  ))}
-                  <hr />
-                  <b>Силовые упражнения</b>
-                  <div>{preview.names.join(" · ")}</div>
+                  <b>Структура тренировки</b>
+                  <dl className={s.summary}>
+                    {preview.plan.blocks.map((b, i) => (
+                      <div key={b.stage}>
+                        <dt>{b.stage}</dt>
+                        <dd>{durations[i]} мин</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </>
               ) : (
                 <p>

@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { fresh, answerError, path } from "./setup";
+import { fresh, answerError, path, blockMinutes } from "./setup";
 import { initial } from "./profile";
 
 it("keeps duration and focus in full mode only", () => {
@@ -41,4 +41,9 @@ it("checks solo selection against changed restrictions", () => {
   expect(
     answerError({ ...draft, answers: { ...answers, soloId: null } }),
   ).toBeTruthy();
+});
+it("shows whole minutes including preparation and variable cooldown", () => {
+  expect(blockMinutes([300, 1195, 300], 30)).toEqual([5, 20, 5]);
+  expect(blockMinutes([300, 175, 120], 10)).toEqual([5, 3, 2]);
+  expect(blockMinutes([300, 705, 190], 20)).toEqual([5, 12, 3]);
 });

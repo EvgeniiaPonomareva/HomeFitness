@@ -60,3 +60,10 @@ export function answerError({ step, answers: p, solo }: Setup) {
       return "";
   }
 }
+
+// Round boundaries so the displayed minutes add up, including preparation.
+export function blockMinutes(budgets: number[], total: number) {
+  const warm = Math.round(budgets[0] / 60);
+  const cool = Math.round(budgets[2] / 60);
+  return [warm, total - warm - cool, cool];
+}
