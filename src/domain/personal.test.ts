@@ -1,7 +1,13 @@
 import { it, expect } from "vitest";
 import { generate, validPlan } from "./workout";
 import { initial, choices, rests } from "./profile";
-import { cooldown, allowed, personalize, equipmentLabel } from "./personal";
+import {
+  warmup,
+  cooldown,
+  allowed,
+  personalize,
+  equipmentLabel,
+} from "./personal";
 import { sequence } from "./timer";
 const seed = generate("2026-12-14");
 const p = {
@@ -176,7 +182,7 @@ it("warms up top to bottom without breaks and finishes with breathing", () => {
     ]);
     const warm = blocks[0].exercises;
     expect(warm[0].name).toBe("Мягкие повороты головы");
-    expect(warm.at(-1)?.name).toBe("Круги стопой");
+    expect([catalog[24].name, catalog[25].name]).toContain(warm[5].name);
     expect(
       sequence(warm)
         .slice(1)
@@ -278,4 +284,46 @@ it("stretches thighs, glutes, back and torso after squats, rows and dead bugs", 
   expect(end.map((e) => e.name)).not.toContain("Растяжка трицепса");
   expect(end.every((e) => ![76, 77].includes(catalog.indexOf(e)))).toBe(true);
   expect(end.at(-1)).toBe(catalog[18]);
+});
+
+it("varies mobility on shuffle but keeps a saved draw stable", () => {
+  const draw = generate(seed.date, undefined, () => 0);
+  const next = generate(seed.date, draw, () => 0);
+  const first = (d: typeof draw) =>
+    personalize(d, p).plan.blocks[0].exercises.slice(0, 6);
+  expect(first(draw)).toEqual(first(draw));
+  expect(first(next)).not.toEqual(first(draw));
+});
+it("prepares the movements in the actual strength block without weights or rep targets", () => {
+  for (let variant = 0; variant < 5; variant++) {
+    const profile = { ...p, limits: choices.limits, gear: [] };
+    const prep = (ids: number[]) => {
+      const list = warmup(
+        ids.map((i) => catalog[i]),
+        profile,
+        variant,
+      );
+      expect(new Set(list.map((e) => e.name)).size).toBe(10);
+      expect(
+        list.every(
+          (e) =>
+            allowed(e.name, profile) &&
+            !equipmentLabel(e.name) &&
+            e.stage === "Разминка" &&
+            e.seconds === 30 &&
+            !e.reps,
+        ),
+      ).toBe(true);
+      return list.slice(6).map((e) => e.name);
+    };
+    expect(prep([10, 12])).toEqual(
+      expect.arrayContaining(["Махи ногой в сторону", "Полуприсед"]),
+    );
+    expect(prep([56, 69])).toEqual(
+      expect.arrayContaining([
+        "Сведение лопаток",
+        "Колено к противоположному локтю",
+      ]),
+    );
+  }
 });

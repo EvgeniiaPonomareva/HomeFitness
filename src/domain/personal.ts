@@ -188,10 +188,6 @@ export function personalize(
   const strength = p.minutes * 60 - 305 - cool;
   const budgets = [300, strength, cool];
   const level = choices.level.indexOf(p.level);
-  const warm = [85, 0, 21, 20, 3, 2, 28, 23, 24, 25].map((id) => ({
-    ...catalog[id],
-    seconds: 30,
-  }));
   // Equivalent alternatives vary with the synchronised draw. Movement families keep their order.
   const seedIds = seed.blocks[2].exercises.map((e) =>
     catalog.findIndex((x) => x.name === e.name),
@@ -314,6 +310,11 @@ export function personalize(
   const missed = targets.filter(
     (t) => !names.some((n) => muscles[n].includes(t)),
   );
+  // The legacy draw omits a different warm-up movement on each shuffle.
+  const variant = catalog
+    .slice(0, 5)
+    .findIndex((e) => !seed.blocks[0].exercises.some((x) => x.name === e.name));
+  const warm = warmup(exercises, p, variant);
   const end = cooldown(exercises, p, cool - transition);
   const n = end.length;
   const time = cool - transition - (n - 1) * cooldownRest;
@@ -381,4 +382,55 @@ export function cooldown(sets: Exercise[], p: Profile, seconds: number) {
     : [];
   end.push(allowed(catalog[18].name, p) ? catalog[18] : catalog[86]);
   return orderBlock(end);
+}
+
+// Six mobility intervals from neck to feet, then four easy movement rehearsals.
+// IDs reuse existing illustrated movements without their strength prescriptions.
+const mobility = [
+  [85, 0, 20, 3, 2, 25],
+  [85, 29, 21, 22, 28, 24],
+  [85, 0, 21, 22, 2, 25],
+  [85, 29, 20, 3, 28, 24],
+  [85, 0, 21, 3, 28, 25],
+];
+const preparation: Record<string, number[]> = {
+  Ягодицы: [36, 54, 30, 28],
+  Квадрицепсы: [54, 23, 30, 43],
+  "Задняя поверхность бедра": [45, 7, 24, 43],
+  Икры: [14, 24, 1, 43],
+  Спина: [44, 31, 27, 26],
+  Грудь: [27, 4, 35, 20],
+  Плечи: [20, 4, 29, 26],
+  Руки: [21, 35, 4, 20],
+  Кор: [33, 22, 34, 3, 35],
+};
+export function warmup(
+  sets: Exercise[],
+  p: Profile,
+  variant: number,
+): Exercise[] {
+  const base = mobility[variant] ?? mobility[0];
+  const selected = new Set(base);
+  const groups = [...new Set(sets.map((e) => e.name))].map(
+    (name) => muscles[name] ?? [],
+  );
+  const priorities = new Set([...groups.map((g) => g[0]), ...groups.flat()]);
+  for (let round = 0; round < 4 && selected.size < 10; round++) {
+    for (const m of priorities) {
+      const id = preparation[m]?.find(
+        (i) => !selected.has(i) && allowed(catalog[i].name, p),
+      );
+      if (id !== undefined) selected.add(id);
+      if (selected.size === 10) break;
+    }
+  }
+  for (const id of [35, 43, 30, 1]) {
+    if (selected.size === 10) break;
+    selected.add(id);
+  }
+  return [...selected].map((id) => ({
+    ...catalog[id],
+    stage: "Разминка",
+    seconds: 30,
+  }));
 }
