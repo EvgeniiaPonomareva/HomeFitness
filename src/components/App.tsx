@@ -317,7 +317,15 @@ function Today({
             {account ? (
               <button onClick={leave}>Выйти</button>
             ) : (
-              <a href="#login">Войти</a>
+              <button
+                type="button"
+                className={s.signIn}
+                onClick={() => {
+                  location.hash = "#login";
+                }}
+              >
+                Войти
+              </button>
             )}
           </main>
         );
