@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import { generate, validPlan } from "./workout";
 import { initial, choices, rests } from "./profile";
-import { allowed, personalize, equipmentLabel } from "./personal";
+import { cooldown, allowed, personalize, equipmentLabel } from "./personal";
 import { sequence } from "./timer";
 const seed = generate("2026-12-14");
 const p = {
@@ -67,9 +67,9 @@ it("keeps the existing cloud protocol and accepts expanded player sessions", () 
 });
 it("has unique local images and complete instructions", () => {
   const images = import.meta.glob("/public/exercises/*.webp");
-  expect(catalog).toHaveLength(87);
+  expect(catalog).toHaveLength(90);
   const photos = catalog.map((e) => guides[e.name].photo);
-  expect(new Set(photos).size).toBe(87);
+  expect(new Set(photos).size).toBe(90);
   for (const e of catalog) {
     expect(images["/public/exercises/" + guides[e.name].photo]).toBeDefined();
     expect(guides[e.name].tip.length).toBeGreaterThan(30);
@@ -194,11 +194,10 @@ it("finishes strength on the mat without returning to standing between sets", ()
   );
   expect(floor).toContain(true);
   expect(floor.slice(floor.indexOf(true)).every(Boolean)).toBe(true);
-  expect(
-    plan.blocks[2].exercises.every((e) =>
-      equipmentLabel(e.name, p).includes("Коврик"),
-    ),
-  ).toBe(true);
+  const positions = plan.blocks[2].exercises.map((e) =>
+    Number(equipmentLabel(e.name, p).includes("Коврик")),
+  );
+  expect(positions).toEqual([...positions].sort());
 });
 it("avoids the previous strength block even with the same draw after a weekend", () => {
   for (const profile of [
@@ -231,4 +230,28 @@ it("keeps a safe fallback when all allowed variants appeared before", () => {
   );
   expect(day.names.length).toBeGreaterThan(0);
   expect(day.names.every((name) => allowed(name, settings))).toBe(true);
+});
+
+it("matches stretches to strength work and leaves five seconds between them", () => {
+  for (const [ids, expected] of [
+    [[11], [15, 78, 89]],
+    [[12], [87, 88]],
+    [[14], [17]],
+    [[10], [79, 87]],
+  ] as const) {
+    const end = cooldown(
+      ids.map((i) => catalog[i]),
+      { ...p, gear: [] },
+      270,
+    );
+    expect(new Set(end.slice(0, -1).map((e) => e.name))).toEqual(
+      new Set(expected.map((i) => catalog[i].name)),
+    );
+    expect(end.at(-1)).toBe(catalog[86]);
+    expect(
+      sequence(end, 60)
+        .filter((x) => x.kind === "rest")
+        .map((x) => x.seconds),
+    ).toEqual(Array(end.length - 1).fill(5));
+  }
 });

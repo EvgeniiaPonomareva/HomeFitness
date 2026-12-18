@@ -1,3 +1,4 @@
+import { cooldownRest } from "./timer";
 import { nextWeight } from "./progress";
 import { additions, byName, equipment } from "./moves";
 import { initial, choices, type Profile } from "./profile";
@@ -5,6 +6,12 @@ import { catalog, type Exercise, type DailyWorkout } from "./workout";
 
 export const muscles: Record<string, string[]> = {
   ...Object.fromEntries(additions.map((move) => [move.name, move.muscles])),
+  "Растяжка плеч": ["Плечи"],
+  "Растяжка икр": ["Икры"],
+  "Наклоны в стороны": ["Кор", "Спина"],
+  "Поза ребёнка": ["Спина", "Ягодицы"],
+  "Растяжка трицепса": ["Руки"],
+  "Растяжка передней поверхности бедра": ["Квадрицепсы"],
   Приседания: ["Квадрицепсы", "Ягодицы"],
   "Выпады назад": ["Ягодицы", "Квадрицепсы"],
   "Ягодичный мост": ["Ягодицы", "Задняя поверхность бедра"],
@@ -300,25 +307,9 @@ export function personalize(
   const missed = targets.filter(
     (t) => !names.some((n) => muscles[n].includes(t)),
   );
-  const legs = names.some((n) => muscles[n].some((m) => whole[0].includes(m)));
-  const breath = allowed(catalog[18].name, p) ? 18 : 86;
-  const finishOnMat = position(sets[sets.length - 1]) > 0 && breath === 18;
-  const stretch = (
-    finishOnMat
-      ? [77, 19, 76]
-      : legs
-        ? [17, 79, 15, 16, 78, 77, 19]
-        : [15, 78, 16, 17, 79, 19, 77]
-  ).filter((id) => allowed(catalog[id].name, p));
-  if (finishOnMat && stretch.length < 2) stretch.unshift(15);
-  const n = Math.max(
-    2,
-    Math.min(stretch.length + 1, Math.round((cool - transition + 10) / 50)),
-  );
-  const end = orderBlock(
-    [...stretch.slice(0, n - 1), breath].map((id) => catalog[id]),
-  );
-  const time = cool - transition - (n - 1) * 10;
+  const end = cooldown(exercises, p, cool - transition);
+  const n = end.length;
+  const time = cool - transition - (n - 1) * cooldownRest;
   const blocks: DailyWorkout["blocks"] = [
     { stage: "Разминка", exercises: warm },
     { stage: "Силовой блок", exercises },
@@ -340,4 +331,45 @@ export function personalize(
     primary: [...new Set(names.map((name) => muscles[name][0]))],
     budgets,
   };
+}
+
+// Give primary movers more weight and cover distinct muscles before repeating.
+export function cooldown(sets: Exercise[], p: Profile, seconds: number) {
+  const load = new Map<string, number>();
+  for (const ex of sets)
+    muscles[ex.name]?.forEach((m, i) =>
+      load.set(m, (load.get(m) ?? 0) + (i === 0 ? 2 : 1)),
+    );
+  const candidates = catalog.filter(
+    (e) =>
+      e.stage === "Заминка" &&
+      allowed(e.name, p) &&
+      muscles[e.name]?.some((m) => load.has(m)),
+  );
+  const stretches: Exercise[] = [];
+  const slots = Math.max(
+    1,
+    Math.round((seconds + cooldownRest) / (40 + cooldownRest)) - 1,
+  );
+  while (candidates.length && stretches.length < slots) {
+    const score = (ex: Exercise) =>
+      muscles[ex.name].reduce((sum, m) => sum + (load.get(m) ?? 0), 0);
+    candidates.sort((a, b) => score(b) - score(a));
+    const next = candidates.shift()!;
+    stretches.push(next);
+    muscles[next.name].forEach((m) => load.delete(m));
+  }
+  const end = stretches.length
+    ? Array.from(
+        {
+          length: Math.max(
+            stretches.length,
+            Math.ceil((seconds + cooldownRest) / (120 + cooldownRest)) - 1,
+          ),
+        },
+        (_, i) => stretches[i % stretches.length],
+      )
+    : [];
+  end.push(allowed(catalog[18].name, p) ? catalog[18] : catalog[86]);
+  return orderBlock(end);
 }

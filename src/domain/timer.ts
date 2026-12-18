@@ -7,6 +7,7 @@ export type Phase = {
   side: boolean;
   manual?: boolean;
 };
+export const cooldownRest = 5;
 export function sequence(list: Exercise[], rest = 15): Phase[] {
   const phases: Phase[] = [];
   list.forEach((ex, index) => {
@@ -18,7 +19,7 @@ export function sequence(list: Exercise[], rest = 15): Phase[] {
           ? 5
           : list[index - 1].stage === ex.stage
             ? ex.stage === "Заминка"
-              ? 10
+              ? cooldownRest
               : rest
             : Math.max(30, rest),
         side: false,
