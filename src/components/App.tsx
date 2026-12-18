@@ -1,3 +1,4 @@
+import { ReleaseNotice } from "./ReleaseNotice";
 import { fresh } from "../domain/setup";
 import Setup from "./Setup";
 import { useSetup } from "../data/setup";
@@ -452,6 +453,7 @@ function Today({
           <img src={import.meta.env.BASE_URL + "icon.svg"} width="38" alt="" />
           HomeFitness
         </header>
+        <ReleaseNotice owner={account?.owner ?? "guest"} />
         {!profile.settings && (
           <button
             className={s.configure}
