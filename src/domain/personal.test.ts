@@ -200,3 +200,35 @@ it("finishes strength on the mat without returning to standing between sets", ()
     ),
   ).toBe(true);
 });
+it("avoids the previous strength block even with the same draw after a weekend", () => {
+  for (const profile of [
+    p,
+    equipped,
+    { ...p, gear: [], limits: choices.limits },
+  ]) {
+    let recent: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const day = personalize(
+        { ...seed, date: "2026-12-" + (14 + i) },
+        profile,
+        0,
+        recent,
+      );
+      expect(day.names.length).toBeGreaterThan(0);
+      expect(day.names.some((name) => recent.includes(name))).toBe(false);
+      expect(day.names.every((name) => allowed(name, profile))).toBe(true);
+      recent = day.names;
+    }
+  }
+});
+it("keeps a safe fallback when all allowed variants appeared before", () => {
+  const settings = { ...p, gear: [], limits: choices.limits };
+  const day = personalize(
+    seed,
+    settings,
+    0,
+    catalog.map((ex) => ex.name),
+  );
+  expect(day.names.length).toBeGreaterThan(0);
+  expect(day.names.every((name) => allowed(name, settings))).toBe(true);
+});

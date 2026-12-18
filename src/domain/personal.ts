@@ -165,7 +165,12 @@ const guest: Profile = {
   days: choices.days,
   gear: ["Коврик"],
 };
-export function personalize(seed: DailyWorkout, p: Profile = guest, step = 0) {
+export function personalize(
+  seed: DailyWorkout,
+  p: Profile = guest,
+  step = 0,
+  previous: readonly string[] = [],
+) {
   const { next, targets, restDay } = schedule(seed.date, p);
   const transition = Math.max(30, p.rest);
   const cool = Math.min(
@@ -203,17 +208,35 @@ export function personalize(seed: DailyWorkout, p: Profile = guest, step = 0) {
     [52],
     [68, 64],
   ];
-  const pool = families
-    .map((ids) =>
-      ids.map((id) => catalog[id]).find((ex) => allowed(ex.name, p)),
-    )
-    .filter((ex): ex is Exercise => !!ex);
-  // Only use the self-resisted curl when an explicit arm focus has no other option.
+  // Prefer one fresh variant per movement family. If the pool is narrow,
+  // use the other allowed variants before bringing back a previous exercise.
+  const recent = new Set(previous);
+  const groups = families.map((ids) =>
+    ids.map((id) => catalog[id]).filter((ex) => allowed(ex.name, p)),
+  );
   if (
     targets.includes("Руки") &&
-    !pool.some((e) => muscles[e.name][0] === "Руки")
+    !groups
+      .flat()
+      .some((e) => muscles[e.name][0] === "Руки" && !recent.has(e.name))
   )
-    pool.push(catalog[49]);
+    groups.push([catalog[49]]);
+  const fresh = groups.map((group) => group.filter((e) => !recent.has(e.name)));
+  const pool = fresh.flatMap((group) => group.slice(0, 1));
+  if (recent.size) {
+    const spare = fresh.flatMap((group) => group.slice(1));
+    for (const target of targets) {
+      if (!pool.some((e) => muscles[e.name][0] === target)) {
+        const extra = spare.find((e) => muscles[e.name][0] === target);
+        if (extra) pool.push(extra);
+      }
+    }
+    const add = (ex: Exercise) => {
+      if (!pool.includes(ex)) pool.push(ex);
+    };
+    if (pool.length < 3) spare.forEach(add);
+    if (!pool.length) groups.flat().forEach(add);
+  }
   const whole = [
     ["Квадрицепсы", "Ягодицы", "Задняя поверхность бедра"],
     ["Спина", "Грудь", "Плечи", "Руки"],

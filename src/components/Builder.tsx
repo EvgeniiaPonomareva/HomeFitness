@@ -1,3 +1,4 @@
+import { alternates, perSide, shownReps } from "../domain/moves";
 import { useState } from "react";
 import { ChevronRight, Plus, X, ArrowLeft } from "lucide-react";
 import type { DailyWorkout, Exercise } from "../domain/workout";
@@ -194,18 +195,38 @@ export default function Builder({
                 <div data-row key={i}>
                   <div className={s.row}>
                     <span>
-                      {ex.name} · {ex.reps !== undefined ? "повт." : "сек"}
+                      {ex.name} ·{" "}
+                      {ex.reps !== undefined
+                        ? perSide(ex.name)
+                          ? "повт. на каждую сторону"
+                          : "повт."
+                        : "сек"}
                     </span>
                     <input
                       type="number"
                       min={1}
                       disabled={stage === "Разминка"}
-                      max={ex.reps !== undefined ? 100 : 120}
+                      max={
+                        ex.reps !== undefined
+                          ? alternates(ex.name)
+                            ? 50
+                            : 100
+                          : 120
+                      }
                       inputMode="numeric"
                       aria-label={
-                        ex.name + (ex.reps ? ", повторений" : ", секунд")
+                        ex.name +
+                        (ex.reps !== undefined
+                          ? perSide(ex.name)
+                            ? ", повторений на каждую сторону"
+                            : ", повторений"
+                          : ", секунд")
                       }
-                      value={(ex.reps ?? ex.seconds) || ""}
+                      value={
+                        (ex.reps === undefined
+                          ? ex.seconds
+                          : shownReps(ex.name, ex.reps)) || ""
+                      }
                       onChange={(e) =>
                         update(
                           list.map((x, j) =>
@@ -213,10 +234,13 @@ export default function Builder({
                               ? x.reps !== undefined
                                 ? {
                                     ...x,
-                                    reps: Number(e.target.value),
+                                    reps:
+                                      Number(e.target.value) *
+                                      (alternates(x.name) ? 2 : 1),
                                     seconds: Math.min(
                                       120,
-                                      Number(e.target.value) * 5,
+                                      Number(e.target.value) *
+                                        (perSide(x.name) ? 10 : 5),
                                     ),
                                   }
                                 : { ...x, seconds: Number(e.target.value) }

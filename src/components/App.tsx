@@ -174,6 +174,8 @@ function Today({
   const [expanded, setExpanded] = useState(false);
   const {
     plan: seed,
+    previous,
+    playedToday,
     failed,
     status,
     busy,
@@ -248,6 +250,7 @@ function Today({
       <Setup
         draft={draft}
         seed={seed}
+        previous={previous}
         guest={!account}
         load={loadStep(ratings, date)}
         failed={setup.failed}
@@ -369,7 +372,12 @@ function Today({
       return <p>Загрузка тренировки…</p>;
     const solo = profile.settings?.soloId != null && !edits.value.daily;
     const step = loadStep(ratings, date);
-    const custom = personalize(seed, profile.settings ?? undefined, step);
+    const custom = personalize(
+      seed,
+      profile.settings ?? undefined,
+      step,
+      edits.value.avoid ?? previous,
+    );
     const value = edits.value;
     const plan = value.daily ?? prescribe(custom.plan, step);
     const draft = value.draft ?? { blocks: plan.blocks, selected: [] };
@@ -518,7 +526,11 @@ function Today({
               disabled={busy}
               onClick={() => {
                 remember(undefined);
-                edits.save({ draft: value.draft });
+                edits.save({
+                  draft: value.draft,
+                  avoid:
+                    playedToday ?? (previous.length ? previous : custom.names),
+                });
                 regenerate();
               }}
             >

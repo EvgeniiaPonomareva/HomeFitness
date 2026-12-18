@@ -106,3 +106,8 @@ it("75% сохраняются при повторном открытии и н�
   expect(calibrated(80, 1).target.reps).toBe(1);
   expect(calibrated(10, 40).target.reps).toBe(30);
 });
+it("uses the combined test result for alternating reps", () => {
+  const goal = calibrated(69, 12);
+  expect(goal.target.reps).toBe(8);
+  expect(dose(goal)).toBe("4 повт. на каждую сторону");
+});

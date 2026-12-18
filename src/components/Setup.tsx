@@ -22,6 +22,7 @@ export default function Setup({
   finish,
   guest,
   seed,
+  previous,
   load,
   reminders,
   failed,
@@ -31,6 +32,7 @@ export default function Setup({
   finish: (answers: Profile, register: boolean) => Promise<void>;
   guest: boolean;
   seed: DailyWorkout;
+  previous: string[];
   load: number;
   reminders: React.ReactNode;
   failed: boolean;
@@ -94,7 +96,7 @@ export default function Setup({
   }
   const item = selected(p);
   const preview =
-    step === "preview" && !solo ? personalize(seed, p, load) : null;
+    step === "preview" && !solo ? personalize(seed, p, load, previous) : null;
   const durations = preview ? blockMinutes(preview.budgets, p.minutes) : [];
   return (
     <main className={base.page + " " + s.setup}>

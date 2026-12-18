@@ -625,3 +625,31 @@ export const additions: Move[] = [
   },
 ];
 export const byName = new Map(additions.map((move) => [move.name, move]));
+
+// Alternating exercises store the total across both sides, including old plans.
+// The "side" flag instead means the saved quantity is already per side.
+const alternating = new Set([
+  "Выпады назад",
+  "Давление ладонью на поднятое колено",
+  "Подъём коленей с утяжелителями",
+  "Мёртвый жук",
+  "Птица-собака",
+]);
+export function alternates(name: string) {
+  return alternating.has(name);
+}
+export function perSide(name: string) {
+  return alternates(name) || !!byName.get(name)?.flags.includes("side");
+}
+export function shownReps(name: string, reps: number) {
+  return alternates(name) && reps > 0
+    ? Math.max(1, Math.floor(reps / 2))
+    : reps;
+}
+export function repLabel(name: string, reps: number) {
+  return (
+    shownReps(name, reps) +
+    " повт." +
+    (perSide(name) ? " на каждую сторону" : "")
+  );
+}

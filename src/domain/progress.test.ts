@@ -42,7 +42,8 @@ it("preserves time, pauses, and original plan", () => {
     );
   expect(phases(prescribe(plan, 3)).filter((p) => p.manual)).toHaveLength(4);
   expect(plan.blocks[2].exercises[0].hint).toBeUndefined();
-  expect(prescribe(plan, 1).blocks[2].exercises[0].reps).toBe(13);
+  for (const ex of prescribe(plan, 1).blocks[2].exercises)
+    expect(ex.reps).toBe(ex.name === "Выпады назад" ? 12 : 13);
   expect(
     target(
       catalog.find((e) => e.name === "Планка на предплечьях")!,
@@ -60,4 +61,19 @@ it("avoids large weight jumps and only uses available weights", () => {
   expect(nextWeight([1, 2.5], 4)).toBe(1);
   expect(nextWeight([1, 1.25], 2)).toBe(1);
   expect(nextWeight([1.25, 1], 3)).toBe(1.25);
+});
+import { repLabel } from "./moves";
+import { repetitions } from "./progress";
+it.each([13, 46, 66, 69, 70])(
+  "splits alternating movement %i evenly without doubling previous totals",
+  (id) => {
+    const ex = { ...catalog[id], seconds: 45 };
+    expect(repetitions(ex, 0)).toBe(8);
+    expect(repLabel(ex.name, 9)).toBe("4 повт. на каждую сторону");
+    expect(repLabel(ex.name, 10)).toBe("5 повт. на каждую сторону");
+  },
+);
+it("keeps existing one-side and ordinary counts", () => {
+  expect(repLabel(catalog[50].name, 5)).toBe("5 повт. на каждую сторону");
+  expect(repLabel("Приседания", 9)).toBe("9 повт.");
 });

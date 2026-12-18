@@ -1,4 +1,4 @@
-import { byName } from "./moves";
+import { byName, alternates, repLabel } from "./moves";
 import { choices, type Profile } from "./profile";
 import { repetitions, type Rating } from "./progress";
 import { achieved, type Program, type Target } from "./solo";
@@ -28,20 +28,23 @@ export function prescription(ex: Exercise, profile: Profile, saved?: Program) {
   const rest = mobility ? 30 : demanding ? 90 : loaded ? 75 : 60;
   const maxSets = mobility ? 2 : level < 2 ? 3 : 4;
   const maximum = saved?.maximum;
-  const minimum = 1;
-  const ceiling = maximum ?? 1;
+  const paired = alternates(ex.name) && !!maximum && maximum >= 2;
+  const minimum = paired ? 2 : 1;
+  const ceiling = paired ? Math.floor(maximum / 2) * 2 : (maximum ?? 1);
   // Untested profiles and old hand-entered plans start with one assessment.
   const reps = maximum
     ? Math.max(minimum, Math.min(ceiling, saved!.reps))
     : minimum;
   const target: Target = {
     sets: maximum ? Math.min(maxSets, saved!.sets) : 1,
-    reps,
-    base: reps,
+    reps: paired ? reps - (reps % 2) : reps,
+    base: paired ? reps - (reps % 2) : reps,
     rest: maximum ? Math.max(rest, Math.min(rest + 30, saved!.rest)) : rest,
   };
   return {
     target,
+    alternating: alternates(ex.name),
+    name: ex.name,
     side,
     timed,
     ceiling,
@@ -85,7 +88,7 @@ export function adjust(
 ): Target {
   const { target: t, minimum, maxSets, ceiling, timed } = plan;
   let { sets, reps, rest } = t;
-  const step = timed ? (reps < 15 ? 2 : 5) : 1;
+  const step = timed ? (reps < 15 ? 2 : 5) : minimum;
   if (rating === -1) {
     rest = Math.min(plan.rest + 30, rest + 15);
     if (reps > minimum)
@@ -102,10 +105,12 @@ export function adjust(
       sets++;
     } else if (reps < ceiling) reps = Math.min(ceiling, reps + step);
   }
+  if (plan.alternating) reps = Math.max(minimum, reps - (reps % 2));
   return { sets, reps, rest, base: reps };
 }
 export function dose(plan: Prescription) {
   const { target, side, timed } = plan;
+  if (plan.alternating && !timed) return repLabel(plan.name, target.reps);
   return (
     target.reps + (timed ? " сек" : " повт.") + (side ? " на сторону" : "")
   );
