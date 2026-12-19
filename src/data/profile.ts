@@ -38,7 +38,11 @@ export async function syncProfile(
     });
     return { revision, settings: record.settings };
   }
-  const remote = await post({ action: "getProfile", session });
+  // Only a missing local profile can block onboarding. Keep writes on the normal timeout.
+  const remote = await post(
+    { action: "getProfile", session },
+    record.settings ? undefined : 3000,
+  );
   return validProfile(remote.settings) ? remote : record;
 }
 export function useProfile(account: Account | null) {

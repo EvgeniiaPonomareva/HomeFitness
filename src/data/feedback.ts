@@ -37,10 +37,8 @@ export function useFeedback(account: Account | null) {
     async function sync() {
       const local = await merge(owner, {});
       if (!active) return;
-      if (!account) {
-        set(local);
-        return;
-      }
+      set(local);
+      if (!account) return;
       const send = (day?: string) =>
         post({
           action: "feedback",
@@ -54,6 +52,7 @@ export function useFeedback(account: Account | null) {
           if (!active) return;
           if (!(day in remote)) remote = (await send(day)).ratings;
         }
+        if (!active) return;
         const result = await merge(owner, remote, true);
         if (active) {
           set(result);
@@ -61,7 +60,6 @@ export function useFeedback(account: Account | null) {
         }
       } catch {
         if (active) {
-          set(local);
           warn("Оценки на этом устройстве синхронизируются при подключении.");
         }
       }
