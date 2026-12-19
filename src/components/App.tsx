@@ -2,7 +2,7 @@ import { ReleaseNotice } from "./ReleaseNotice";
 import { fresh } from "../domain/setup";
 import Setup from "./Setup";
 import { useSetup } from "../data/setup";
-import { localProfile } from "../data/profile";
+import { localProfile, profileOffline } from "../data/profile";
 import Order from "./Order";
 import { useEdits } from "../data/edits";
 import { append, type Draft } from "../domain/edit";
@@ -29,10 +29,12 @@ import {
   type Account as Session,
 } from "../data/cloud";
 import Account from "./Account";
-import { usePlan } from "../data/usePlan";
+import { feedbackOffline } from "../data/feedback";
+import { usePlan, planOffline } from "../data/usePlan";
 import ExerciseGuide from "./ExerciseGuide";
 import { useEffect, useState } from "react";
 import {
+  CircleHelp,
   Sun,
   Wind,
   Dumbbell,
@@ -443,6 +445,14 @@ function Today({
         },
       });
     }
+    const offline =
+      status === planOffline ||
+      feedbackMessage === feedbackOffline ||
+      profile.message === profileOffline ||
+      reminderError;
+    const planWarning =
+      status === "Войдите снова для синхронизации" ||
+      status === "План изменён на другом устройстве";
     const all = plan.blocks.flatMap((b) => b.exercises);
     return (
       <main className={s.page}>
@@ -468,18 +478,32 @@ function Today({
             Настроить тренировки под себя <ChevronDown size={18} />
           </button>
         )}
-        {account && (
+        {offline && (
+          <details className={s.connection}>
+            <summary>
+              <span>Нет связи</span>
+              <CircleHelp size={20} aria-hidden />
+            </summary>
+            <p>
+              Можно тренироваться по плану на устройстве. Когда связь
+              восстановится, приложение повторит синхронизацию.
+            </p>
+            {reminderError && <p>Напоминания пока не обновились.</p>}
+          </details>
+        )}
+        {account && (!offline || planWarning) && (
           <div role="status" className={s.note}>
-            {value.daily ? "Изменения плана на этом устройстве" : status}
+            {value.daily && !planWarning
+              ? "Изменения плана на этом устройстве"
+              : status}
           </div>
         )}
-        {reminderError && (
-          <p className={s.note}>
-            Не удалось синхронизировать напоминания. Проверь подключение.
-          </p>
+        {feedbackMessage && feedbackMessage !== feedbackOffline && (
+          <p className={s.note}>{feedbackMessage}</p>
         )}
-        {feedbackMessage && <p className={s.note}>{feedbackMessage}</p>}
-        {profile.message && <p role="status">{profile.message}</p>}
+        {profile.message && profile.message !== profileOffline && (
+          <p role="status">{profile.message}</p>
+        )}
         {(failed || edits.failed) && (
           <p role="status">Не удалось сохранить план на устройстве.</p>
         )}

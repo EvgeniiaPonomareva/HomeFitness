@@ -4,6 +4,7 @@ import { generate } from "../domain/workout";
 import { sync, type Account, SyncError } from "./cloud";
 import { cache, snapshot, writePlan, type Snapshot } from "./plans";
 
+export const planOffline = "План на устройстве · нет связи";
 export function usePlan(account: Account | null, date: string) {
   const owner = account?.owner ?? "guest";
   const [playedToday, setPlayedToday] = useState<string[]>();
@@ -75,7 +76,7 @@ export function usePlan(account: Account | null, date: string) {
             ? "Войдите снова для синхронизации"
             : e instanceof SyncError && e.status === 409
               ? "План изменён на другом устройстве"
-              : "План на устройстве · нет связи",
+              : planOffline,
         );
         await cache(owner, value).catch(() => {
           if (active) setFailed(true);
