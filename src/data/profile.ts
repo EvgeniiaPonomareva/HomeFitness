@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { validProfile, type Profile } from "../domain/profile";
 import { connect } from "./plans";
 import { post, SyncError, type Account } from "./cloud";
+export const profileOffline =
+  "Нет связи с профилем. Используются настройки устройства.";
 export type RecordData = {
   settings?: Profile;
   revision?: string;
@@ -71,7 +73,7 @@ export function useProfile(account: Account | null) {
           setMessage(
             e instanceof SyncError && e.status === 409
               ? "Профиль изменён на другом устройстве. Загрузите актуальную версию."
-              : "Нет связи с профилем. Используются настройки устройства.",
+              : profileOffline,
           );
       } finally {
         if (active) setBusy(false);

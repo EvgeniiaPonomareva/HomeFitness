@@ -24,6 +24,8 @@ async function merge(
     db.close();
   }
 }
+export const feedbackOffline =
+  "Оценки на этом устройстве синхронизируются при подключении.";
 export function useFeedback(account: Account | null) {
   const owner = account?.owner ?? "guest";
   const [ratings, set] = useState<Ratings>();
@@ -60,7 +62,7 @@ export function useFeedback(account: Account | null) {
         }
       } catch {
         if (active) {
-          warn("Оценки на этом устройстве синхронизируются при подключении.");
+          warn(feedbackOffline);
         }
       }
     }
