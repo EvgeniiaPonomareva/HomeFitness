@@ -305,7 +305,6 @@ function Today({
         />
       );
     if (route === "#calendar") {
-      if (!profile.ready || profile.busy) return <p>Загрузка календаря…</p>;
       return (
         <Calendar
           today={date}
@@ -343,7 +342,6 @@ function Today({
             )}
           </main>
         );
-      if (!profile.ready || profile.busy) return <p>Загрузка профиля…</p>;
       return (
         <Profile
           restart={() =>
@@ -369,8 +367,7 @@ function Today({
         />
       );
     }
-    if (!edits.value || !seed || !profile.ready || profile.busy)
-      return <p>Загрузка тренировки…</p>;
+    if (!edits.value || !seed) return <p>Загрузка тренировки…</p>;
     const solo = profile.settings?.soloId != null && !edits.value.daily;
     const step = loadStep(ratings, date);
     const custom = personalize(

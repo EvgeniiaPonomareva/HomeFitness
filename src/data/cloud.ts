@@ -14,12 +14,12 @@ export class SyncError extends Error {
     super("Plan service unavailable");
   }
 }
-export async function post(body: object) {
+export async function post(body: object, timeout = 25000) {
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(25000),
+    signal: AbortSignal.timeout(timeout),
     referrerPolicy: "no-referrer",
   });
   if (!response.ok) throw new SyncError(response.status);
