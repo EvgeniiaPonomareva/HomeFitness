@@ -5,6 +5,7 @@ import type { Rewards } from "../domain/rewards";
 import { post, type Account } from "./cloud";
 const storage = "HomeFitness.reminders";
 export type Options = {
+  since?: string;
   motivation?: Motivation;
   owner: string;
   times: string[];
@@ -39,12 +40,19 @@ export async function register(
   options: Options,
   account: Account | null,
   days: string[],
+  game: Rewards,
   completed?: string,
 ) {
   if (options.owner !== (account?.owner ?? "guest")) return;
   const { times, endpoint, device } = options;
+  const notes = progressNote(game);
+  const today = localDate(new Date());
   await post({
     action: "reminder",
+    returning: options.motivation?.returning,
+    progress: options.motivation?.progress,
+    pending: !!notes.level || (!!notes.weekly && notes.weekly.until > today),
+    activity: game.lastActivity ?? options.since,
     session: account?.session,
     endpoint,
     device,
@@ -59,6 +67,7 @@ export async function enable(
   days: string[],
   times: string[],
   motivation: Motivation,
+  game: Rewards,
   completed?: string,
 ) {
   if ((await Notification.requestPermission()) !== "granted") throw Error();
@@ -73,13 +82,14 @@ export async function enable(
     }));
   const options = {
     motivation,
+    since: localDate(new Date()),
     owner: account?.owner ?? "guest",
     times,
     endpoint: subscription.endpoint,
     device: deviceId(),
   };
   try {
-    await register(options, account, days, completed);
+    await register(options, account, days, game, completed);
     localStorage.setItem(storage, JSON.stringify(options));
     return options;
   } catch (e) {
@@ -131,8 +141,7 @@ export async function updateMotivation(
         {
           ...(old?.owner === owner ? old : {}),
           owner,
-          lastVisit: localDate(new Date()),
-          returned: false,
+          activity: game.lastActivity ?? options.since,
           returning: options.motivation.returning,
           notes: options.motivation.progress ? progressNote(game) : {},
         },

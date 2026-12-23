@@ -117,6 +117,7 @@ export function rewards(
   const index = thresholds.filter((t) => t <= xp).length - 1;
   const next = thresholds[index + 1];
   return {
+    lastActivity: dates.at(-1),
     week,
     streak,
     perfect,

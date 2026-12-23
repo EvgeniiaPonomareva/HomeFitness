@@ -213,14 +213,14 @@ function Today({
       const options = readOptions();
       if (!days || !options || options.owner !== (account?.owner ?? "guest"))
         return;
-      void register(options, account, days, completed)
+      void register(options, account, days, game, completed)
         .then(() => setReminderError(false))
         .catch(() => setReminderError(true));
     };
     refresh();
     window.addEventListener("online", refresh);
     return () => window.removeEventListener("online", refresh);
-  }, [days, account, completed]);
+  }, [days, account, completed, game.lastActivity, game.xp, date]);
   useEffect(() => {
     function open(e: MessageEvent) {
       if (e.data === "homefitness-today") location.hash = "#today";

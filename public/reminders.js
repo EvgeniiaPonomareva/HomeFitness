@@ -51,11 +51,12 @@ function notificationText() {
         const today = new Date().toLocaleDateString("sv-SE");
         if (
           state.returning &&
-          !state.returned &&
-          Date.parse(today) - Date.parse(state.lastVisit) >= 7 * 86400000
+          state.activity &&
+          state.returnedFor !== state.activity &&
+          Date.parse(today) - Date.parse(state.activity) >= 2 * 86400000
         ) {
-          text = "Давно тебя не было. Я соскучился 💚 Начнём с пары минут?";
-          state.returned = true;
+          text = "Я соскучился 💚 Начнём с пары минут?";
+          state.returnedFor = state.activity;
         } else if (state.lastMessage !== today) {
           for (const key of ["weekly", "level"]) {
             const note = state.notes?.[key];

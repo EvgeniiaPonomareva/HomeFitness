@@ -136,7 +136,9 @@ Deno.serve(async (req) => {
       return reply({}, (await dispatch(sql, body.ticket)) ? 200 : 403);
     if (body.action === "pushKey") return reply({ key: await publicKey(sql) });
     if (body.action === "reminder") {
-      const { device, endpoint, zone, times, days, completed } = body;
+      const { device, endpoint, zone, times, days, completed, activity } = body;
+      const returning = body.returning === true;
+      const progress = body.progress === true;
       if (
         typeof device !== "string" ||
         !/^[a-f0-9]{64}$/.test(device) ||
@@ -166,7 +168,12 @@ Deno.serve(async (req) => {
       }
       if (
         !Array.isArray(times) ||
-        times.length < 1 ||
+        (!times.length && !returning && !progress) ||
+        (activity != null &&
+          (typeof activity !== "string" ||
+           !/^\d{4}-\d{2}-\d{2}$/.test(activity) ||
+           !Number.isFinite(Date.parse(activity)) ||
+           new Date(activity).toISOString().slice(0,10) !== activity)) ||
         times.length > 2 ||
         !times.every(
           (t) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t),
@@ -189,9 +196,11 @@ Deno.serve(async (req) => {
       )
         return reply({}, 400);
       const rows =
-        await sql`insert into homefitness_private.reminders as r(endpoint,device,owner_id,zone,times,days,completed)
-       values(${endpoint},${id},${owner},${zone},${sql.array(times)}::text[],${sql.array(days)}::text[],${completed ?? null})
+        await sql`insert into homefitness_private.reminders as r(endpoint,device,owner_id,zone,times,days,completed,last_activity,return_enabled,progress_pending)
+       values(${endpoint},${id},${owner},${zone},${sql.array(times)}::text[],${sql.array(days)}::text[],${completed ?? null},${activity ?? null},${returning},${progress && body.pending === true})
        on conflict(endpoint) do update set owner_id=excluded.owner_id,zone=excluded.zone,times=excluded.times,days=excluded.days,
+       return_enabled=excluded.return_enabled,progress_pending=excluded.progress_pending,
+       last_activity=case when r.owner_id is not distinct from excluded.owner_id then greatest(r.last_activity,excluded.last_activity) else excluded.last_activity end,
        completed=case when r.owner_id is not distinct from excluded.owner_id then greatest(r.completed,excluded.completed) else excluded.completed end
        where r.device=excluded.device returning 1`;
       return reply({}, rows.length ? 200 : 409);
